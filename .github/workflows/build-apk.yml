@@ -32,6 +32,23 @@ jobs:
           if [ -f "assets/PIXH Studio Gradient Gaming Logo.png" ]; then npx -y @capacitor/assets generate --android; fi
           npx cap sync android
 
+      - name: Use Google Maven Mirror
+        run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle
+          allprojects {
+            def fixRepos = { repos ->
+              repos.all { repo ->
+                if (repo.hasProperty('url') && repo.url.toString().contains('repo.maven.apache.org')) {
+                  repo.setUrl('https://maven-central.storage-download.googleapis.com/maven2')
+                }
+              }
+            }
+            fixRepos(buildscript.repositories)
+            fixRepos(repositories)
+          }
+          EOF
+
       - name: Build APK
         working-directory: android-hub/android
         run: |
