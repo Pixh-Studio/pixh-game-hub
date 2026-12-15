@@ -12,7 +12,7 @@ let activeTag = "All";
 let searchQuery = "";
 
 const el = (id) => document.getElementById(id);
-const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
+const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
 
 function vibrate(ms = 12) {
   if (localStorage.getItem("pixh_haptics") !== "off" && navigator.vibrate) navigator.vibrate(ms);
