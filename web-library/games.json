@@ -3,12 +3,12 @@
   "apkUrl": "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
   "store": {
     "name": "PIXH GAME STORE",
-    "theme": "glacier-winter",
+    "theme": "emerald-neon",
     "banner": {
       "badge": "FEATURED",
       "title": "Aura Farm",
       "subtitle": "Rizz...!!💥",
-      "imageUrl": "https://pixh-studio.itch.io/aura-farm",
+      "imageUrl": "",
       "gameId": "aura-farm"
     }
   },
