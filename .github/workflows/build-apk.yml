@@ -29,6 +29,7 @@ jobs:
         run: |
           npm install
           if [ ! -d "android" ]; then npx cap add android; fi
+          if [ -f "assets/icon.png" ]; then npx -y @capacitor/assets generate --android; fi
           npx cap sync android
 
       - name: Build APK
