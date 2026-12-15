@@ -1,9 +1,167 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>PIXH Games</title><link rel="stylesheet" href="css/style.css"></head>
+<html lang="en" data-theme="pixh-dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>PIXH GAME STORE</title>
+  <link rel="stylesheet" href="css/style.css" />
+</head>
 <body>
-<header class="top"><h1>PIXH Games</h1><p id="msg"></p></header>
-<a id="update" class="update hidden" href="#">A new version is available. Tap to download.</a>
-<main id="grid" class="grid"></main>
-<section id="player" class="player hidden"><button id="exit" class="exit">✕ Hub</button><div id="spin" class="spin">Loading…</div><iframe id="frame" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe></section>
-<script src="js/version.js"></script><script src="js/app.js"></script>
-</body></html>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-icon">PX</div>
+      <div>
+        <h1 id="store-title">PIXH GAME STORE</h1>
+        <span class="brand-sub">Official Arcade</span>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="search-toggle" class="icon-btn" aria-label="Search">🔍</button>
+      <button id="settings-btn" class="icon-btn" aria-label="Settings">⚙️</button>
+    </div>
+  </header>
+
+  <div id="search-bar" class="search-bar hidden">
+    <input id="search-input" type="search" placeholder="Search games or tags..." />
+  </div>
+
+  <div id="update-bar" class="update-bar hidden">
+    <span>New APK update available</span>
+    <a id="update-link" href="#" target="_blank">Update</a>
+  </div>
+
+  <main class="container">
+    <section id="hero-banner" class="hero hidden">
+      <span id="hero-badge" class="hero-badge">FEATURED</span>
+      <h2 id="hero-title"></h2>
+      <p id="hero-sub"></p>
+      <button id="hero-play" class="primary-btn">Play Now</button>
+    </section>
+
+    <nav id="filter-bar" class="filter-bar" aria-label="Game filters"></nav>
+
+    <div class="section-head">
+      <h3 id="grid-heading">All Games</h3>
+      <span id="game-count" class="muted"></span>
+    </div>
+
+    <section id="game-grid" class="grid"></section>
+    <p id="empty-state" class="empty hidden">No games match this filter.</p>
+  </main>
+
+  <!-- Fullscreen Game Player -->
+  <section id="player" class="player hidden">
+    <button id="exit-btn" class="exit-btn">✕ Store</button>
+    <iframe id="game-frame" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+  </section>
+
+  <!-- Settings Sheet -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="sheet">
+      <div class="sheet-head">
+        <h2>Settings</h2>
+        <button id="close-settings" class="icon-btn">✕</button>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Theme</strong>
+          <p class="muted">Follow store event theme or pick yours</p>
+        </div>
+        <select id="theme-override">
+          <option value="store">Store Default</option>
+          <option value="pixh-dark">PIXH Dark</option>
+          <option value="glacier-winter">Glacier Winter</option>
+          <option value="emerald-neon">Emerald Neon</option>
+          <option value="festive-gold">Festive Gold</option>
+        </select>
+      </div>
+
+      <div class="setting-row">
+        <div>
+          <strong>Haptic Feedback</strong>
+          <p class="muted">Subtle vibration on taps</p>
+        </div>
+        <input id="haptics-toggle" type="checkbox" checked />
+      </div>
+
+      <div class="setting-actions">
+        <button id="refresh-catalog" class="secondary-btn">Refresh Game Catalog</button>
+        <button id="check-update" class="secondary-btn">Check for APK Update</button>
+      </div>
+
+      <div class="about-box">
+        <p class="muted">Built by PIXH Studio</p>
+        <p id="version-tap" class="version-label">PIXH GAME STORE • Build v2</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Admin Panel (Unlocked by tapping Version 7 times) -->
+  <div id="admin-modal" class="modal hidden">
+    <div class="sheet sheet-tall">
+      <div class="sheet-head">
+        <h2>Admin Console</h2>
+        <button id="close-admin" class="icon-btn">✕</button>
+      </div>
+
+      <div id="admin-auth" class="admin-block">
+        <p class="muted">Enter your GitHub Fine-Grained Token (stored only on this device).</p>
+        <input id="gh-token-input" type="password" placeholder="github_pat_..." />
+        <button id="save-token-btn" class="primary-btn">Unlock Admin</button>
+      </div>
+
+      <div id="admin-editor" class="hidden">
+        <div class="admin-block">
+          <label>Store Theme (Special Updates)</label>
+          <select id="adm-theme">
+            <option value="pixh-dark">PIXH Dark</option>
+            <option value="glacier-winter">Glacier Winter</option>
+            <option value="emerald-neon">Emerald Neon</option>
+            <option value="festive-gold">Festive Gold</option>
+          </select>
+        </div>
+
+        <div class="admin-block">
+          <label>Hero Banner</label>
+          <input id="adm-banner-badge" placeholder="Badge (e.g. WINTER UPDATE)" />
+          <input id="adm-banner-title" placeholder="Banner Title" />
+          <input id="adm-banner-sub" placeholder="Banner Subtitle" />
+          <input id="adm-banner-img" placeholder="Optional Banner Image URL" />
+          <select id="adm-banner-game"></select>
+        </div>
+
+        <div class="admin-block">
+          <label>Edit Game (Name, Icon, Tags)</label>
+          <select id="adm-game-select"></select>
+          <input id="adm-g-title" placeholder="Game Name" />
+          <input id="adm-g-desc" placeholder="Short Description" />
+          <input id="adm-g-icon" placeholder="Emoji (🐧) or Icon URL (https://...)" />
+          <input id="adm-g-tags" placeholder="Tags comma-separated (e.g. 2D, Action, Featured)" />
+          <div class="row-2">
+            <select id="adm-g-status">
+              <option value="live">Live</option>
+              <option value="soon">Coming Soon</option>
+            </select>
+            <select id="adm-g-orient">
+              <option value="auto">Auto</option>
+              <option value="portrait">Portrait</option>
+              <option value="landscape">Landscape</option>
+            </select>
+          </div>
+          <label class="inline-check"><input id="adm-g-new" type="checkbox" /> Show NEW badge</label>
+        </div>
+
+        <p id="admin-status" class="muted"></p>
+        <div class="row-2">
+          <button id="admin-publish" class="primary-btn">Publish Live</button>
+          <button id="admin-logout" class="secondary-btn">Clear Token</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/app.js"></script>
+  <script src="js/admin.js"></script>
+</body>
+</html>
