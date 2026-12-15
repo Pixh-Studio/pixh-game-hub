@@ -1,12 +1,13 @@
 window.PIXH_CONFIG = {
   LIBRARY_URL: "https://pixh-game-hub.pixhstudio.workers.dev",
-  APP_BUILD: 3,
+  APP_BUILD: 4,
   GH_OWNER: "Pixh-Studio",
   GH_REPO: "pixh-game-hub",
   GH_FILE: "web-library/games.json"
 };
 
 const Plugins = window.Capacitor?.Plugins || {};
+const systemLightQuery = window.matchMedia("(prefers-color-scheme: light)");
 let storeData = null;
 let lastCatalogHash = "";
 let activeTag = "All";
@@ -18,17 +19,31 @@ let edgeTimer = null;
 const el = (id) => document.getElementById(id);
 const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
 
+function resolveMediaUrl(url = "") {
+  const clean = String(url).trim();
+  if (!clean) return "";
+  if (/^https?:\/\//i.test(clean)) return clean;
+  return `${window.PIXH_CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}`;
+}
+
 function vibrate(ms = 12) {
   if (localStorage.getItem("pixh_haptics") !== "off" && navigator.vibrate) navigator.vibrate(ms);
 }
 
-function applyMode(mode) {
-  const m = mode === "light" ? "light" : "dark";
-  document.documentElement.dataset.mode = m;
-  localStorage.setItem("pixh_mode", m);
-  el("mode-dark").classList.toggle("active", m === "dark");
-  el("mode-light").classList.toggle("active", m === "light");
+// Auto-follows phone system theme by default; user can override with Dark or Light
+function applyMode(pref) {
+  const choice = pref === "dark" || pref === "light" ? pref : "auto";
+  localStorage.setItem("pixh_mode", choice);
+  const resolved = choice === "auto" ? (systemLightQuery.matches ? "light" : "dark") : choice;
+  document.documentElement.dataset.mode = resolved;
+  el("mode-auto").classList.toggle("active", choice === "auto");
+  el("mode-dark").classList.toggle("active", choice === "dark");
+  el("mode-light").classList.toggle("active", choice === "light");
 }
+
+systemLightQuery.addEventListener("change", () => {
+  if ((localStorage.getItem("pixh_mode") || "auto") === "auto") applyMode("auto");
+});
 
 function applyCatalog(data) {
   storeData = data;
@@ -71,7 +86,10 @@ function checkAutoUpdate() {
   const dismissed = Number(sessionStorage.getItem("pixh_dismissed_build") || 0);
   const shouldShow = latest > window.PIXH_CONFIG.APP_BUILD && dismissed !== latest;
   el("update-popup").classList.toggle("hidden", !shouldShow);
-  if (shouldShow && storeData?.apkUrl) el("update-link").href = storeData.apkUrl;
+  if (shouldShow && storeData?.apkUrl) {
+    el("update-msg").textContent = `Build v${latest} is ready to download.`;
+    el("update-link").href = storeData.apkUrl;
+  }
 }
 
 function renderHero() {
@@ -86,9 +104,9 @@ function renderHero() {
   el("hero-title").textContent = b.title;
   el("hero-sub").textContent = b.subtitle || "";
 
-  if (b.imageUrl && b.imageUrl.trim()) {
-    const imgUrl = b.imageUrl.trim();
-    hero.style.backgroundImage = `linear-gradient(rgba(9,12,22,0.52), rgba(9,12,22,0.78)), url("${imgUrl}")`;
+  const imgUrl = resolveMediaUrl(b.imageUrl);
+  if (imgUrl) {
+    hero.style.backgroundImage = `linear-gradient(rgba(9,12,22,0.48), rgba(9,12,22,0.78)), url("${imgUrl}")`;
     hero.style.color = "#f8fafc";
   } else {
     hero.style.backgroundImage = "";
@@ -139,17 +157,26 @@ function renderGames() {
   list.forEach((game) => {
     const card = document.createElement("article");
     card.className = `card glass${game.status !== "live" ? " soon" : ""}`;
+
+    const bannerUrl = resolveMediaUrl(game.banner);
     const iconVal = game.icon || game.emoji || "🎮";
-    const isUrl = /^https?:\/\/|^games\//.test(iconVal);
-    const iconHtml = isUrl ? `<img src="${esc(iconVal)}" alt="" />` : esc(iconVal);
-    const tagsHtml = (game.tags || []).slice(0, 2).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+    const isIconUrl = /^https?:\/\/|^games\//i.test(iconVal);
+    const posterHtml = bannerUrl
+      ? `<img class="card-poster-img" src="${esc(bannerUrl)}" alt="${esc(game.title)}" loading="lazy" />`
+      : `<div class="card-poster-fallback">${isIconUrl ? `<img src="${esc(resolveMediaUrl(iconVal))}" alt="" />` : esc(iconVal)}</div>`;
+
+    const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
     card.innerHTML = `
-      ${game.new && game.status === "live" ? '<span class="badge-new">NEW</span>' : ""}
-      <div class="game-icon">${iconHtml}</div>
-      <h4>${esc(game.title)}</h4>
-      <p>${esc(game.desc || "")}</p>
-      <div class="tags">${tagsHtml}</div>
+      <div class="card-poster">
+        ${posterHtml}
+        ${game.new && game.status === "live" ? '<span class="badge-new">NEW</span>' : ""}
+      </div>
+      <div class="card-body">
+        <h4>${esc(game.title)}</h4>
+        <p>${esc(game.desc || "")}</p>
+        <div class="tags">${tagsHtml}</div>
+      </div>
     `;
     card.onclick = () => {
       vibrate(14);
@@ -189,7 +216,6 @@ function resetEdgeExit() {
   clearTimeout(edgeTimer);
 }
 
-// Subtle middle-right edge tab: tap once to show "✕ Store", tap again to exit
 el("edge-exit").onclick = () => {
   const btn = el("edge-exit");
   if (btn.classList.contains("expanded")) {
@@ -210,6 +236,7 @@ el("search-toggle").onclick = () => {
 el("search-input").oninput = (e) => { searchQuery = e.target.value; renderGames(); };
 el("settings-btn").onclick = () => el("settings-modal").classList.remove("hidden");
 el("close-settings").onclick = () => el("settings-modal").classList.add("hidden");
+el("mode-auto").onclick = () => { vibrate(8); applyMode("auto"); };
 el("mode-dark").onclick = () => { vibrate(8); applyMode("dark"); };
 el("mode-light").onclick = () => { vibrate(8); applyMode("light"); };
 el("haptics-toggle").checked = localStorage.getItem("pixh_haptics") !== "off";
@@ -219,7 +246,6 @@ el("dismiss-update").onclick = () => {
   el("update-popup").classList.add("hidden");
 };
 
-// Native Android Back button (double-back inside game prevents accidental exits)
 Plugins.App?.addListener("backButton", () => {
   if (!el("player").classList.contains("hidden")) {
     backPressCount++;
@@ -244,7 +270,7 @@ Plugins.App?.addListener("backButton", () => {
   }
 });
 
-// Automatic silent refresh for minor updates (banner, photos, tags, themes)
+// Automatic silent refresh for minor updates & new APK notifications
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") loadCatalog(false);
 });
@@ -257,5 +283,5 @@ setInterval(() => {
 window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
 
-applyMode(localStorage.getItem("pixh_mode") || "dark");
+applyMode(localStorage.getItem("pixh_mode") || "auto");
 loadCatalog(true);
