@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>PIXH GAME STORE</title>
+  <title>PIXH GAMES STORE</title>
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
@@ -11,7 +11,7 @@
 
   <header class="topbar glass">
     <div class="brand">
-      <img src="logo.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+      <img src="icon.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
       <div class="brand-icon brand-fallback" style="display:none;">PX</div>
       <div>
         <h1 id="store-title">PIXH GAME STORE</h1>
@@ -19,8 +19,13 @@
       </div>
     </div>
     <div class="top-actions">
-      <button id="search-toggle" class="icon-btn glass-chip" aria-label="Search">🔍</button>
-      <button id="settings-btn" class="icon-btn glass-chip" aria-label="Settings">⚙️</button>
+      <button id="search-toggle" class="icon-btn glass-chip" aria-label="Search"><svg xmlns="http://w3.org" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <circle cx="11" cy="11" r="8"></circle>
+  <line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg></button>
+      <button id="settings-btn" class="icon-btn glass-chip" aria-label="Settings"> <svg xmlns="http://w3.org" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="12" cy="12" r="3"></circle>
+    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+  </svg></button>
     </div>
   </header>
 
@@ -132,7 +137,7 @@
           <input id="adm-banner-badge" placeholder="Badge (e.g. WINTER UPDATE)" />
           <input id="adm-banner-title" placeholder="Banner Title" />
           <input id="adm-banner-sub" placeholder="Banner Subtitle" />
-          <input id="adm-banner-img" placeholder="Optional Banner Image URL (https://...)" />
+          <input id="adm-banner-img" type="file"  accept="image/*" style="display: none;" placeholder="Optional Banner Image" />
           <select id="adm-banner-game"></select>
         </div>
 
