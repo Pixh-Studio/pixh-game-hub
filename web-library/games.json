@@ -1,9 +1,50 @@
 {
-  "latestBuild": 1,
+  "latestBuild": 2,
   "apkUrl": "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
+  "store": {
+    "name": "PIXH GAME STORE",
+    "theme": "pixh-dark",
+    "banner": {
+      "badge": "FEATURED",
+      "title": "The Gen-Z Penguin",
+      "subtitle": "Dodge glaciers, farm aura, and don't get cooked.",
+      "gameId": "the-gen-z-penguin",
+      "imageUrl": ""
+    }
+  },
   "games": [
-    { "id": "aura-farm", "title": "Aura Farm", "desc": "Flex your aura", "emoji": "⚡", "path": "games/aura-farm/index.html", "orientation": "auto", "status": "live", "new": true, "itch": "https://pixh-studio.itch.io/aura-farm" },
-    { "id": "the-gen-z-penguin", "title": "The Gen-Z Penguin", "desc": "Don't get cooked", "emoji": "🐧", "path": "games/the-gen-z-penguin/index.html", "orientation": "auto", "status": "live", "new": true, "itch": "https://pixh-studio.itch.io/the-gen-z-penguin" },
-    { "id": "next-game", "title": "Next game", "desc": "In the works", "emoji": "🔒", "path": "", "orientation": "auto", "status": "soon" }
+    {
+      "id": "aura-farm",
+      "title": "Aura Farm",
+      "desc": "Flex your aura in fast arcade runs",
+      "icon": "⚡",
+      "path": "games/aura-farm/index.html",
+      "orientation": "auto",
+      "status": "live",
+      "new": true,
+      "tags": ["Arcade", "2D", "Featured"]
+    },
+    {
+      "id": "the-gen-z-penguin",
+      "title": "The Gen-Z Penguin",
+      "desc": "Don't get cooked on the glacier run",
+      "icon": "🐧",
+      "path": "games/the-gen-z-penguin/index.html",
+      "orientation": "auto",
+      "status": "live",
+      "new": true,
+      "tags": ["Runner", "2D", "Featured"]
+    },
+    {
+      "id": "next-game",
+      "title": "Next Game",
+      "desc": "In the works at PIXH Studio",
+      "icon": "🔒",
+      "path": "",
+      "orientation": "auto",
+      "status": "soon",
+      "new": false,
+      "tags": ["3D", "Upcoming"]
+    }
   ]
 }
