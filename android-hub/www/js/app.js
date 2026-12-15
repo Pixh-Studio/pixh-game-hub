@@ -1,6 +1,6 @@
 window.PIXH_CONFIG = {
   LIBRARY_URL: "https://pixh-game-hub.pixhstudio.workers.dev",
-  APP_BUILD: 2,
+  APP_BUILD: 3,
   GH_OWNER: "Pixh-Studio",
   GH_REPO: "pixh-game-hub",
   GH_FILE: "web-library/games.json"
@@ -8,8 +8,12 @@ window.PIXH_CONFIG = {
 
 const Plugins = window.Capacitor?.Plugins || {};
 let storeData = null;
+let lastCatalogHash = "";
 let activeTag = "All";
 let searchQuery = "";
+let backPressCount = 0;
+let backTimer = null;
+let edgeTimer = null;
 
 const el = (id) => document.getElementById(id);
 const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
@@ -18,55 +22,79 @@ function vibrate(ms = 12) {
   if (localStorage.getItem("pixh_haptics") !== "off" && navigator.vibrate) navigator.vibrate(ms);
 }
 
-function applyTheme(storeTheme) {
-  const override = localStorage.getItem("pixh_theme") || "store";
-  const finalTheme = override === "store" ? (storeTheme || "pixh-dark") : override;
-  document.documentElement.dataset.theme = finalTheme;
-  el("theme-override").value = override;
+function applyMode(mode) {
+  const m = mode === "light" ? "light" : "dark";
+  document.documentElement.dataset.mode = m;
+  localStorage.setItem("pixh_mode", m);
+  el("mode-dark").classList.toggle("active", m === "dark");
+  el("mode-light").classList.toggle("active", m === "light");
+}
+
+function applyCatalog(data) {
+  storeData = data;
+  window.PIXH_DATA = data;
+  localStorage.setItem("pixh_cached_catalog", JSON.stringify(data));
+  el("store-title").textContent = data.store?.name || "PIXH GAME STORE";
+  document.documentElement.dataset.theme = data.store?.theme || "pixh-dark";
+  checkAutoUpdate();
+  renderHero();
+  renderFilters();
+  renderGames();
 }
 
 async function loadCatalog(force = false) {
   try {
     const res = await fetch(`${window.PIXH_CONFIG.LIBRARY_URL}/games.json?t=${Date.now()}`, { cache: "no-store" });
     if (!res.ok) throw new Error("Fetch failed");
-    storeData = await res.json();
-    localStorage.setItem("pixh_cached_catalog", JSON.stringify(storeData));
+    const fresh = await res.json();
+    const freshHash = JSON.stringify(fresh);
+    if (force || freshHash !== lastCatalogHash) {
+      lastCatalogHash = freshHash;
+      applyCatalog(fresh);
+    }
   } catch {
-    storeData = JSON.parse(localStorage.getItem("pixh_cached_catalog") || "null");
+    if (!storeData) {
+      const cached = JSON.parse(localStorage.getItem("pixh_cached_catalog") || "null");
+      if (cached) {
+        lastCatalogHash = JSON.stringify(cached);
+        applyCatalog(cached);
+      } else {
+        el("empty-state").textContent = "Connect to the internet once to load PIXH GAME STORE.";
+        el("empty-state").classList.remove("hidden");
+      }
+    }
   }
-
-  if (!storeData) {
-    el("empty-state").textContent = "Connect to the internet once to load PIXH GAME STORE.";
-    el("empty-state").classList.remove("hidden");
-    return;
-  }
-
-  window.PIXH_DATA = storeData;
-  el("store-title").textContent = storeData.store?.name || "PIXH GAME STORE";
-  applyTheme(storeData.store?.theme);
-  renderUpdateBanner();
-  renderHero();
-  renderFilters();
-  renderGames();
-  if (force) vibrate(20);
 }
 
-function renderUpdateBanner() {
-  const hasUpdate = Number(storeData.latestBuild || 1) > window.PIXH_CONFIG.APP_BUILD;
-  el("update-bar").classList.toggle("hidden", !hasUpdate);
-  if (hasUpdate) el("update-link").href = storeData.apkUrl;
+function checkAutoUpdate() {
+  const latest = Number(storeData?.latestBuild || 1);
+  const dismissed = Number(sessionStorage.getItem("pixh_dismissed_build") || 0);
+  const shouldShow = latest > window.PIXH_CONFIG.APP_BUILD && dismissed !== latest;
+  el("update-popup").classList.toggle("hidden", !shouldShow);
+  if (shouldShow && storeData?.apkUrl) el("update-link").href = storeData.apkUrl;
 }
 
 function renderHero() {
   const b = storeData.store?.banner;
-  if (!b || !b.title) return el("hero-banner").classList.add("hidden");
-  el("hero-banner").classList.remove("hidden");
+  const hero = el("hero-banner");
+  if (!b || !b.title) {
+    hero.classList.add("hidden");
+    return;
+  }
+  hero.classList.remove("hidden");
   el("hero-badge").textContent = b.badge || "FEATURED";
   el("hero-title").textContent = b.title;
   el("hero-sub").textContent = b.subtitle || "";
-  el("hero-banner").style.backgroundImage = b.imageUrl
-    ? `linear-gradient(rgba(8,10,18,0.55), rgba(8,10,18,0.85)), url('${b.imageUrl}')`
-    : "";
+
+  if (b.imageUrl && b.imageUrl.trim()) {
+    const imgUrl = b.imageUrl.trim();
+    hero.style.backgroundImage = `linear-gradient(rgba(9,12,22,0.52), rgba(9,12,22,0.78)), url("${imgUrl}")`;
+    hero.style.color = "#f8fafc";
+  } else {
+    hero.style.backgroundImage = "";
+    hero.style.color = "";
+  }
+
   el("hero-play").onclick = () => {
     const target = (storeData.games || []).find((g) => g.id === b.gameId);
     if (target && target.status === "live") openGame(target);
@@ -76,6 +104,8 @@ function renderHero() {
 function renderFilters() {
   const tagSet = new Set(["All"]);
   (storeData.games || []).forEach((g) => (g.tags || []).forEach((t) => tagSet.add(t)));
+  if (!tagSet.has(activeTag)) activeTag = "All";
+
   const bar = el("filter-bar");
   bar.innerHTML = "";
   tagSet.forEach((tag) => {
@@ -108,7 +138,7 @@ function renderGames() {
 
   list.forEach((game) => {
     const card = document.createElement("article");
-    card.className = `card${game.status !== "live" ? " soon" : ""}`;
+    card.className = `card glass${game.status !== "live" ? " soon" : ""}`;
     const iconVal = game.icon || game.emoji || "🎮";
     const isUrl = /^https?:\/\/|^games\//.test(iconVal);
     const iconHtml = isUrl ? `<img src="${esc(iconVal)}" alt="" />` : esc(iconVal);
@@ -132,6 +162,7 @@ function renderGames() {
 async function openGame(game) {
   el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}`;
   el("player").classList.remove("hidden");
+  resetEdgeExit();
   try {
     await Plugins.StatusBar?.hide();
     if (game.orientation && game.orientation !== "auto") {
@@ -143,14 +174,35 @@ async function openGame(game) {
 async function closeGame() {
   el("player").classList.add("hidden");
   el("game-frame").src = "about:blank";
+  el("back-toast").classList.add("hidden");
+  resetEdgeExit();
   try {
     await Plugins.StatusBar?.show();
     await Plugins.ScreenOrientation?.lock({ orientation: "portrait" });
   } catch {}
 }
 
+function resetEdgeExit() {
+  const btn = el("edge-exit");
+  btn.classList.remove("expanded");
+  btn.textContent = "‹";
+  clearTimeout(edgeTimer);
+}
+
+// Subtle middle-right edge tab: tap once to show "✕ Store", tap again to exit
+el("edge-exit").onclick = () => {
+  const btn = el("edge-exit");
+  if (btn.classList.contains("expanded")) {
+    closeGame();
+  } else {
+    btn.classList.add("expanded");
+    btn.textContent = "✕ Store";
+    clearTimeout(edgeTimer);
+    edgeTimer = setTimeout(resetEdgeExit, 3000);
+  }
+};
+
 // UI Events
-el("exit-btn").onclick = closeGame;
 el("search-toggle").onclick = () => {
   el("search-bar").classList.toggle("hidden");
   if (!el("search-bar").classList.contains("hidden")) el("search-input").focus();
@@ -158,28 +210,52 @@ el("search-toggle").onclick = () => {
 el("search-input").oninput = (e) => { searchQuery = e.target.value; renderGames(); };
 el("settings-btn").onclick = () => el("settings-modal").classList.remove("hidden");
 el("close-settings").onclick = () => el("settings-modal").classList.add("hidden");
-el("theme-override").onchange = (e) => {
-  localStorage.setItem("pixh_theme", e.target.value);
-  applyTheme(storeData?.store?.theme);
-};
+el("mode-dark").onclick = () => { vibrate(8); applyMode("dark"); };
+el("mode-light").onclick = () => { vibrate(8); applyMode("light"); };
 el("haptics-toggle").checked = localStorage.getItem("pixh_haptics") !== "off";
 el("haptics-toggle").onchange = (e) => localStorage.setItem("pixh_haptics", e.target.checked ? "on" : "off");
-el("refresh-catalog").onclick = () => { loadCatalog(true); el("settings-modal").classList.add("hidden"); };
-el("check-update").onclick = async () => {
-  await loadCatalog(true);
-  if (Number(storeData?.latestBuild || 1) > window.PIXH_CONFIG.APP_BUILD) {
-    window.open(storeData.apkUrl, "_blank");
-  } else {
-    alert("You are on the latest version of PIXH GAME STORE.");
-  }
+el("dismiss-update").onclick = () => {
+  sessionStorage.setItem("pixh_dismissed_build", String(storeData?.latestBuild || 0));
+  el("update-popup").classList.add("hidden");
 };
 
+// Native Android Back button (double-back inside game prevents accidental exits)
 Plugins.App?.addListener("backButton", () => {
-  if (!el("player").classList.contains("hidden")) closeGame();
-  else if (!el("admin-modal").classList.contains("hidden")) el("admin-modal").classList.add("hidden");
-  else if (!el("settings-modal").classList.contains("hidden")) el("settings-modal").classList.add("hidden");
-  else Plugins.App.exitApp();
+  if (!el("player").classList.contains("hidden")) {
+    backPressCount++;
+    if (backPressCount >= 2) {
+      backPressCount = 0;
+      clearTimeout(backTimer);
+      closeGame();
+    } else {
+      el("back-toast").classList.remove("hidden");
+      clearTimeout(backTimer);
+      backTimer = setTimeout(() => {
+        backPressCount = 0;
+        el("back-toast").classList.add("hidden");
+      }, 2000);
+    }
+  } else if (!el("admin-modal").classList.contains("hidden")) {
+    el("admin-modal").classList.add("hidden");
+  } else if (!el("settings-modal").classList.contains("hidden")) {
+    el("settings-modal").classList.add("hidden");
+  } else {
+    Plugins.App.exitApp();
+  }
 });
 
+// Automatic silent refresh for minor updates (banner, photos, tags, themes)
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") loadCatalog(false);
+});
+setInterval(() => {
+  if (document.visibilityState === "visible" && el("player").classList.contains("hidden")) {
+    loadCatalog(false);
+  }
+}, 45000);
+
+window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
-loadCatalog();
+
+applyMode(localStorage.getItem("pixh_mode") || "dark");
+loadCatalog(true);
