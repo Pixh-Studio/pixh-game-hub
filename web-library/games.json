@@ -1,5 +1,5 @@
 {
-  "latestBuild": 2,
+  "latestBuild": 3,
   "apkUrl": "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
   "store": {
     "name": "PIXH GAME STORE",
@@ -45,7 +45,7 @@
     },
     {
       "id": "next-game",
-      "title": "Next Game",
+      "title": "The Gen-Z Penguin(3D) Open-World",
       "desc": "In the works at PIXH Studio",
       "icon": "🔒",
       "path": "",
