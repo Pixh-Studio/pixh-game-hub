@@ -1,0 +1,2 @@
+{ "name": "pixh-game-hub", "version": "1.0.0",
+  "dependencies": { "@capacitor/android": "^6.1.2", "@capacitor/app": "^6.0.1", "@capacitor/cli": "^6.1.2", "@capacitor/core": "^6.1.2", "@capacitor/screen-orientation": "^6.0.1", "@capacitor/status-bar": "^6.0.1" } }

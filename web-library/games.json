@@ -1,0 +1,9 @@
+{
+  "latestBuild": 1,
+  "apkUrl": "https://github.com/YOUR_USERNAME/pixh-game-hub/releases/latest/download/pixh-games.apk",
+  "games": [
+    { "id": "aura-farm", "title": "Aura Farm", "desc": "Flex your aura", "emoji": "⚡", "path": "games/aura-farm/index.html", "orientation": "auto", "status": "live", "new": true, "itch": "https://pixh-studio.itch.io/aura-farm" },
+    { "id": "the-gen-z-penguin", "title": "The Gen-Z Penguin", "desc": "Don't get cooked", "emoji": "🐧", "path": "games/the-gen-z-penguin/index.html", "orientation": "auto", "status": "live", "new": true, "itch": "https://pixh-studio.itch.io/the-gen-z-penguin" },
+    { "id": "next-game", "title": "Next game", "desc": "In the works", "emoji": "🔒", "path": "", "orientation": "auto", "status": "soon" }
+  ]
+}

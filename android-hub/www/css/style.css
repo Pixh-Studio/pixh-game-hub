@@ -1,0 +1,19 @@
+:root{--bg:#14102b;--card:#221b45;--pink:#ff4fa3;--lime:#c6ff3d;--aqua:#3de3ff;--text:#f6f2ff;--mute:#b9b0e0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,sans-serif;padding-top:env(safe-area-inset-top)}
+.top{padding:22px 20px 6px}.top h1{margin:0;font-size:34px;font-weight:900;letter-spacing:-.02em;color:var(--lime)}
+#msg{margin:6px 0 0;color:var(--pink);font-size:14px}
+.update{display:block;margin:10px 16px 0;padding:12px 14px;border-radius:12px;background:var(--aqua);color:var(--bg);font-weight:700;text-decoration:none;font-size:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(155px,1fr));gap:14px;padding:16px}
+.card{position:relative;min-height:170px;padding:16px;border-radius:22px;display:flex;flex-direction:column;justify-content:flex-end;background:var(--card);border:2px solid var(--c,var(--pink));cursor:pointer;overflow:hidden}
+.card:active{transform:scale(.96)}
+.card .em{position:absolute;top:10px;left:14px;font-size:46px}
+.card img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
+.card h3,.card p{position:relative;margin:0}.card h3{font-size:18px;font-weight:800}.card p{font-size:13px;color:var(--mute);margin-top:3px}
+.card.soon{border-style:dashed;border-color:#4a4078;opacity:.6;cursor:default}.card.soon:active{transform:none}
+.badge{position:absolute;top:12px;right:12px;padding:3px 9px;border-radius:99px;background:var(--lime);color:var(--bg);font-size:12px;font-weight:800;z-index:1}
+.player{position:fixed;inset:0;background:#000;z-index:99}.hidden{display:none}
+#frame{position:relative;z-index:1;width:100%;height:100%;border:0;display:block}
+.spin{position:absolute;inset:0;display:grid;place-items:center;color:var(--mute)}
+.exit{position:fixed;top:calc(10px + env(safe-area-inset-top));left:10px;z-index:100;padding:6px 12px;border-radius:99px;border:1px solid #fff4;background:#0009;color:#fff;font-size:13px}
+@media (prefers-reduced-motion:reduce){.card{transition:none}}
