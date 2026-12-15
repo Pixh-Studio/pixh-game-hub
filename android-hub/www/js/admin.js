@@ -26,11 +26,12 @@
   }
 
   function loadDraft() {
-    draft = JSON.parse(JSON.stringify(window.PIXH_DATA || { store: { banner: {} }, games: [] }));
+    draft = JSON.parse(JSON.stringify(window.PIXH_DATA || { latestBuild: 4, store: { banner: {} }, games: [] }));
     draft.store = draft.store || { name: "PIXH GAME STORE", theme: "pixh-dark", banner: {} };
     draft.store.banner = draft.store.banner || {};
 
     el("adm-theme").value = draft.store.theme || "pixh-dark";
+    el("adm-latest-build").value = draft.latestBuild || window.PIXH_CONFIG.APP_BUILD;
     el("adm-banner-badge").value = draft.store.banner.badge || "";
     el("adm-banner-title").value = draft.store.banner.title || "";
     el("adm-banner-sub").value = draft.store.banner.subtitle || "";
@@ -54,6 +55,7 @@
     if (!g) return;
     el("adm-g-title").value = g.title || "";
     el("adm-g-desc").value = g.desc || "";
+    el("adm-g-banner").value = g.banner || "";
     el("adm-g-icon").value = g.icon || g.emoji || "";
     el("adm-g-tags").value = (g.tags || []).join(", ");
     el("adm-g-status").value = g.status || "live";
@@ -66,6 +68,7 @@
     if (!g) return;
     g.title = el("adm-g-title").value.trim();
     g.desc = el("adm-g-desc").value.trim();
+    g.banner = el("adm-g-banner").value.trim();
     g.icon = el("adm-g-icon").value.trim();
     g.tags = el("adm-g-tags").value.split(",").map((t) => t.trim()).filter(Boolean);
     g.status = el("adm-g-status").value;
@@ -103,6 +106,7 @@
 
   el("admin-publish").onclick = async () => {
     syncCurrentGame();
+    draft.latestBuild = Number(el("adm-latest-build").value) || window.PIXH_CONFIG.APP_BUILD;
     draft.store.theme = el("adm-theme").value;
     draft.store.banner = {
       badge: el("adm-banner-badge").value.trim(),
@@ -135,7 +139,6 @@
       });
       if (!putRes.ok) throw new Error("Publish failed.");
 
-      // Apply banner, theme, and game edits immediately on this device
       window.applyPixhCatalog(draft);
       status.textContent = "Published! Updated here now and live for everyone in ~25 seconds.";
     } catch (err) {
