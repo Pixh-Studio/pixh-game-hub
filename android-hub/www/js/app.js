@@ -1,4 +1,4 @@
-const LIBRARY_URL = "https://YOUR_PROJECT.pages.dev"; // set in Step 3
+const LIBRARY_URL = "https://pixh-game-hub.pixhstudio.workers.dev"; // set in Step 3
 const $ = (id) => document.getElementById(id);
 const P = window.Capacitor?.Plugins || {};
 const colors = ["#ff4fa3", "#3de3ff", "#c6ff3d", "#ffb13d"];
