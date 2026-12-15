@@ -4,8 +4,8 @@
   let taps = 0;
   let tapTimer = null;
   let draft = null;
+  let currentIdx = 0;
 
-  // Secret 7-tap unlock on Version text inside Settings
   el("version-tap").addEventListener("click", () => {
     taps++;
     clearTimeout(tapTimer);
@@ -45,6 +45,7 @@
       gSel.add(new Option(g.title, idx));
     });
     bSel.value = draft.store.banner.gameId || draft.games[0]?.id || "";
+    currentIdx = 0;
     fillGameForm(0);
   }
 
@@ -61,8 +62,7 @@
   }
 
   function syncCurrentGame() {
-    const idx = Number(el("adm-game-select").value || 0);
-    const g = draft.games[idx];
+    const g = draft.games[currentIdx];
     if (!g) return;
     g.title = el("adm-g-title").value.trim();
     g.desc = el("adm-g-desc").value.trim();
@@ -73,7 +73,12 @@
     g.new = el("adm-g-new").checked;
   }
 
-  el("adm-game-select").onchange = (e) => fillGameForm(Number(e.target.value));
+  el("adm-game-select").onchange = (e) => {
+    syncCurrentGame();
+    currentIdx = Number(e.target.value || 0);
+    fillGameForm(currentIdx);
+  };
+
   el("close-admin").onclick = () => el("admin-modal").classList.add("hidden");
 
   el("save-token-btn").onclick = () => {
@@ -87,6 +92,13 @@
   el("admin-logout").onclick = () => {
     localStorage.removeItem("pixh_gh_token");
     openAdmin();
+  };
+
+  el("admin-refresh").onclick = async () => {
+    el("admin-status").textContent = "Refreshing catalog...";
+    await window.reloadPixhStore(true);
+    loadDraft();
+    el("admin-status").textContent = "Catalog refreshed from server.";
   };
 
   el("admin-publish").onclick = async () => {
@@ -123,8 +135,9 @@
       });
       if (!putRes.ok) throw new Error("Publish failed.");
 
-      status.textContent = "Published! Live for all users in ~20 seconds.";
-      setTimeout(() => window.reloadPixhStore(true), 20000);
+      // Apply banner, theme, and game edits immediately on this device
+      window.applyPixhCatalog(draft);
+      status.textContent = "Published! Updated here now and live for everyone in ~25 seconds.";
     } catch (err) {
       status.textContent = `Error: ${err.message}`;
     }
