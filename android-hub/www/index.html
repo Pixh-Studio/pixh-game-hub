@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-theme="pixh-dark">
+<html lang="en" data-mode="dark" data-theme="pixh-dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -7,35 +7,35 @@
   <link rel="stylesheet" href="css/style.css" />
 </head>
 <body>
-  <header class="topbar">
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="topbar glass">
     <div class="brand">
-      <div class="brand-icon"><img src="logo.png" alt="PIXH" class="brand-icon" /></div>
+      <img src="logo.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+      <div class="brand-icon brand-fallback" style="display:none;">PX</div>
       <div>
         <h1 id="store-title">PIXH GAME STORE</h1>
-        <span class="brand-sub">Official Arcade</span>
+        <span class="brand-sub">Lets Enjoy..👻😉 </span>
       </div>
     </div>
     <div class="top-actions">
-      <button id="search-toggle" class="icon-btn" aria-label="Search">🔍</button>
-      <button id="settings-btn" class="icon-btn" aria-label="Settings">⚙️</button>
+      <button id="search-toggle" class="icon-btn glass-chip" aria-label="Search">🔍</button>
+      <button id="settings-btn" class="icon-btn glass-chip" aria-label="Settings">⚙️</button>
     </div>
   </header>
 
   <div id="search-bar" class="search-bar hidden">
-    <input id="search-input" type="search" placeholder="Search games or tags..." />
-  </div>
-
-  <div id="update-bar" class="update-bar hidden">
-    <span>New APK update available</span>
-    <a id="update-link" href="#" target="_blank">Update</a>
+    <input id="search-input" class="glass" type="search" placeholder="Search games or tags..." />
   </div>
 
   <main class="container">
-    <section id="hero-banner" class="hero hidden">
-      <span id="hero-badge" class="hero-badge">FEATURED</span>
-      <h2 id="hero-title"></h2>
-      <p id="hero-sub"></p>
-      <button id="hero-play" class="primary-btn">Play Now</button>
+    <section id="hero-banner" class="hero glass hidden">
+      <div class="hero-content">
+        <span id="hero-badge" class="hero-badge">FEATURED</span>
+        <h2 id="hero-title"></h2>
+        <p id="hero-sub"></p>
+        <button id="hero-play" class="primary-btn">Play Now</button>
+      </div>
     </section>
 
     <nav id="filter-bar" class="filter-bar" aria-label="Game filters"></nav>
@@ -49,32 +49,42 @@
     <p id="empty-state" class="empty hidden">No games match this filter.</p>
   </main>
 
-  <!-- Fullscreen Game Player -->
+  <!-- Automatic In-App Update Notification -->
+  <div id="update-popup" class="update-popup glass hidden" role="dialog">
+    <div class="update-text">
+      <strong>New Update Ready</strong>
+      <p class="muted">A newer version of PIXH GAME STORE is available.</p>
+    </div>
+    <div class="update-actions">
+      <a id="update-link" class="primary-btn small-btn" href="#" target="_blank">Update</a>
+      <button id="dismiss-update" class="icon-btn glass-chip">✕</button>
+    </div>
+  </div>
+
+  <!-- Fullscreen Game Player (Clean HUD — No Top-Left Blocker) -->
   <section id="player" class="player hidden">
-    <button id="exit-btn" class="exit-btn">✕ Store</button>
     <iframe id="game-frame" allow="autoplay; fullscreen; gamepad" allowfullscreen></iframe>
+    <button id="edge-exit" class="edge-exit" aria-label="Exit to Store">‹</button>
+    <div id="back-toast" class="back-toast hidden">Press Back again to return to Store</div>
   </section>
 
-  <!-- Settings Sheet -->
+  <!-- Public Settings Sheet (Clean — No Catalog Refresh or Manual Update) -->
   <div id="settings-modal" class="modal hidden">
-    <div class="sheet">
+    <div class="sheet glass">
       <div class="sheet-head">
         <h2>Settings</h2>
-        <button id="close-settings" class="icon-btn">✕</button>
+        <button id="close-settings" class="icon-btn glass-chip">✕</button>
       </div>
 
       <div class="setting-row">
         <div>
-          <strong>Theme</strong>
-          <p class="muted">Follow store event theme or pick yours</p>
+          <strong>Appearance</strong>
+          <p class="muted">Switch between Dark and Light glass</p>
         </div>
-        <select id="theme-override">
-          <option value="store">Store Default</option>
-          <option value="pixh-dark">PIXH Dark</option>
-          <option value="glacier-winter">Glacier Winter</option>
-          <option value="emerald-neon">Emerald Neon</option>
-          <option value="festive-gold">Festive Gold</option>
-        </select>
+        <div class="mode-toggle">
+          <button id="mode-dark" class="mode-btn">Dark</button>
+          <button id="mode-light" class="mode-btn">Light</button>
+        </div>
       </div>
 
       <div class="setting-row">
@@ -85,24 +95,19 @@
         <input id="haptics-toggle" type="checkbox" checked />
       </div>
 
-      <div class="setting-actions">
-        <button id="refresh-catalog" class="secondary-btn">Refresh Game Catalog</button>
-        <button id="check-update" class="secondary-btn">Check for APK Update</button>
-      </div>
-
       <div class="about-box">
         <p class="muted">Built by PIXH Studio</p>
-        <p id="version-tap" class="version-label">PIXH GAME STORE • Build v2</p>
+        <p id="version-tap" class="version-label">PIXH GAME STORE • Build v3</p>
       </div>
     </div>
   </div>
 
-  <!-- Hidden Admin Panel (Unlocked by tapping Version 7 times) -->
+  <!-- Hidden Admin Panel (Tap Version 7 times inside Settings) -->
   <div id="admin-modal" class="modal hidden">
-    <div class="sheet sheet-tall">
+    <div class="sheet glass">
       <div class="sheet-head">
         <h2>Admin Console</h2>
-        <button id="close-admin" class="icon-btn">✕</button>
+        <button id="close-admin" class="icon-btn glass-chip">✕</button>
       </div>
 
       <div id="admin-auth" class="admin-block">
@@ -113,10 +118,10 @@
 
       <div id="admin-editor" class="hidden">
         <div class="admin-block">
-          <label>Store Theme (Special Updates)</label>
+          <label>Special Update Colour Theme</label>
           <select id="adm-theme">
-            <option value="pixh-dark">PIXH Dark</option>
-            <option value="glacier-winter">Glacier Winter</option>
+            <option value="pixh-dark">PIXH Lime & Indigo</option>
+            <option value="glacier-winter">Glacier Cyan</option>
             <option value="emerald-neon">Emerald Neon</option>
             <option value="festive-gold">Festive Gold</option>
           </select>
@@ -127,7 +132,7 @@
           <input id="adm-banner-badge" placeholder="Badge (e.g. WINTER UPDATE)" />
           <input id="adm-banner-title" placeholder="Banner Title" />
           <input id="adm-banner-sub" placeholder="Banner Subtitle" />
-          <input id="adm-banner-img" placeholder="Optional Banner Image URL" />
+          <input id="adm-banner-img" placeholder="Optional Banner Image URL (https://...)" />
           <select id="adm-banner-game"></select>
         </div>
 
@@ -136,7 +141,7 @@
           <select id="adm-game-select"></select>
           <input id="adm-g-title" placeholder="Game Name" />
           <input id="adm-g-desc" placeholder="Short Description" />
-          <input id="adm-g-icon" placeholder="Emoji (🐧) or Icon URL (https://...)" />
+          <input id="adm-g-icon" placeholder="Emoji (🐧) or Image URL (https://...)" />
           <input id="adm-g-tags" placeholder="Tags comma-separated (e.g. 2D, Action, Featured)" />
           <div class="row-2">
             <select id="adm-g-status">
@@ -155,8 +160,9 @@
         <p id="admin-status" class="muted"></p>
         <div class="row-2">
           <button id="admin-publish" class="primary-btn">Publish Live</button>
-          <button id="admin-logout" class="secondary-btn">Clear Token</button>
+          <button id="admin-refresh" class="secondary-btn">Refresh Catalog</button>
         </div>
+        <button id="admin-logout" class="secondary-btn" style="width:100%;margin-top:8px;">Clear Admin Token</button>
       </div>
     </div>
   </div>
