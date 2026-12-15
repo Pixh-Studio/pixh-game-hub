@@ -1,2 +1,2 @@
 { "appId": "com.pixhstudio.gamehub", "appName": "PIXH Games", "webDir": "www",
-  "server": { "androidScheme": "https", "allowNavigation": ["*.pages.dev"] } }
+  "server": { "androidScheme": "https", "allowNavigation": ["*.workers.dev", "*.pages.dev"] } }
