@@ -11,6 +11,15 @@
       "subtitle": "Stay cool.. 🥶",
       "imageUrl": "games/the-gen-z-penguin/banner.png",
       "gameId": "the-gen-z-penguin"
+    },
+    "ui": {
+      "accent": "#00e68a",
+      "glassAlpha": 0.15,
+      "glassBlur": 5,
+      "playAlpha": 35,
+      "cardRadius": 16,
+      "posterRatio": "16 / 9",
+      "heroDarkness": 0.32
     }
   },
   "games": [
@@ -77,6 +86,20 @@
       ],
       "banner": "",
       "badge": "upcoming"
+    },
+    {
+      "id": "So",
+      "title": "New Game ",
+      "icon": "💙",
+      "path": "",
+      "orientation": "auto",
+      "status": "soon",
+      "badge": "upcoming",
+      "new": false,
+      "tags": [
+        "Arcade"
+      ],
+      "banner": ""
     }
   ]
 }
