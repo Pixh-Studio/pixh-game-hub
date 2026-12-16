@@ -3,73 +3,146 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>PIXH GAMES STORE — Download NOW</title>
+  <title>PIXH Studio — PIXH Games Store & Android APK Download</title>
+  <meta name="description" content="Official PIXH Studio website. Download the free PIXH Games Store Android APK and play indie games like The Gen-Z Penguin and Aura Farm." />
+  <meta name="theme-color" content="#0b1020" />
+  <link rel="canonical" href="https://pixh-game-hub.pixhstudio.workers.dev/" />
+
+  <!-- Open Graph (for WhatsApp, Instagram, Telegram & Google previews) -->
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PIXH Studio — PIXH Games Store (Free Android APK)" />
+  <meta property="og:description" content="Download the official PIXH Games Store app for Android and play The Gen-Z Penguin, Aura Farm, and upcoming 3D titles." />
+  <meta property="og:url" content="https://pixh-game-hub.pixhstudio.workers.dev/" />
+  <meta property="og:image" content="https://pixh-game-hub.pixhstudio.workers.dev/games/the-gen-z-penguin/banner.png" />
+
+  <!-- STEP 6: PASTE YOUR GOOGLE SEARCH CONSOLE META TAG RIGHT BELOW THIS LINE -->
+
+  <!-- Structured Data for Google Search -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Organization",
+        "name": "PIXH Studio",
+        "url": "https://pixh-game-hub.pixhstudio.workers.dev/",
+        "sameAs": [
+          "https://github.com/Pixh-Studio"
+        ]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "name": "PIXH Games Store",
+        "operatingSystem": "Android",
+        "applicationCategory": "GameApplication",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "INR"
+        },
+        "downloadUrl": "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
+        "publisher": {
+          "@type": "Organization",
+          "name": "PIXH Studio"
+        }
+      }
+    ]
+  }
+  </script>
+
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: system-ui, -apple-system, sans-serif;
-      background: radial-gradient(circle at top, #181c36 0%, #090b14 70%);
-      color: #f8fafc;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: radial-gradient(circle at top, #13233d 0%, #0b1020 65%);
+      color: #f1f5f9;
       min-height: 100vh;
-      display: grid;
-      place-items: center;
-      padding: 20px;
+      padding: 24px 16px 48px;
     }
-    .card {
-      width: 100%;
-      max-width: 390px;
-      background: #121626;
-      border: 1px solid rgba(255,255,255,0.09);
-      border-radius: 24px;
-      padding: 32px 24px;
-      text-align: center;
-      box-shadow: 0 24px 60px rgba(0,0,0,0.45);
+    .wrap { max-width: 780px; margin: 0 auto; }
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: rgba(0, 230, 138, 0.14);
+      border: 1px solid rgba(0, 230, 138, 0.4);
+      color: #00e68a;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 14px;
     }
-    .logo {
-      width: 72px;
-      height: 72px;
-      margin: 0 auto 16px;
-      border-radius: 20px;
-      background: linear-gradient(135deg, #a3ff12, #00d285);
-      color: #07110d;
-      font-weight: 900;
-      font-size: 26px;
-      display: grid;
-      place-items: center;
-      letter-spacing: -1px;
-    }
-    h1 { font-size: 22px; letter-spacing: 0.4px; margin-bottom: 8px; }
-    .sub { color: #94a3b8; font-size: 14px; line-height: 1.5; margin-bottom: 22px; }
-    .pills { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
-    .pill { background: #1c2238; color: #cbd5e1; font-size: 12px; padding: 6px 11px; border-radius: 999px; }
+    h1 { font-size: clamp(28px, 6vw, 44px); line-height: 1.15; margin-bottom: 12px; }
+    .lead { color: #cbd5e1; font-size: 16px; line-height: 1.6; margin-bottom: 24px; }
+    .cta-row { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 36px; }
     .btn {
-      display: block;
-      width: 100%;
-      padding: 15px 20px;
-      background: linear-gradient(135deg, #a3ff12, #00e68a);
-      color: #07110d;
-      font-weight: 800;
-      font-size: 16px;
+      display: inline-block;
       text-decoration: none;
-      border-radius: 14px;
-      transition: transform 0.12s;
+      padding: 13px 22px;
+      border-radius: 12px;
+      font-weight: 700;
+      font-size: 15px;
     }
-    .btn:active { transform: scale(0.97); }
-    .hint { margin-top: 16px; font-size: 12px; color: #64748b; line-height: 1.5; }
+    .btn-primary { background: #00e68a; color: #06131f; }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #f1f5f9;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+    h2 { font-size: 20px; margin-bottom: 14px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 32px; }
+    .card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 16px;
+      padding: 16px;
+    }
+    .card h3 { font-size: 17px; margin-bottom: 6px; }
+    .card p { font-size: 14px; color: #94a3b8; line-height: 1.5; margin-bottom: 10px; }
+    .card a { color: #00e68a; font-weight: 600; text-decoration: none; font-size: 14px; }
+    footer { color: #64748b; font-size: 13px; margin-top: 24px; }
   </style>
 </head>
 <body>
-  <main class="card">
-    <div ><img class="logo" src="icon.png"></div>
-    <h1>PIXH GAME STORE</h1>
-    <p class="sub">All PIXH Studio web games in one fast Android app. New releases and updates appear automatically.</p>
-    <div class="pills">
-      <span class="pill">Lightweight APK</span>
-      <span class="pill">100% Free</span>
-      <span class="pill">Instant Play</span>
+  <main class="wrap">
+    <span class="badge">Official PIXH Studio</span>
+    <h1>PIXH Games Store</h1>
+    <p class="lead">
+      Play lightweight arcade, runner, and open-world indie games made by PIXH Studio.
+      Download the free Android APK for fullscreen gameplay and instant updates.
+    </p>
+
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk">
+        Download Android APK (Free)
+      </a>
+      <a class="btn btn-secondary" href="https://github.com/Pixh-Studio/pixh-game-hub">
+        View on GitHub
+      </a>
     </div>
-    <a class="btn" href="https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk">Download APP</a>
-    <p class="hint">When Android prompts you, tap <b>Allow from this source</b> → <b>Install</b>.</p>
+
+    <h2>Games by PIXH Studio</h2>
+    <section class="grid">
+      <article class="card">
+        <h3>The Gen-Z Penguin</h3>
+        <p>Fast-paced 2D winter runner. Live now on web and Android.</p>
+        <a href="games/the-gen-z-penguin/index.html">Play in Browser →</a>
+      </article>
+      <article class="card">
+        <h3>Aura Farm</h3>
+        <p>2D arcade action game built for smooth 60fps mobile play.</p>
+        <a href="games/aura-farm/index.html">Play in Browser →</a>
+      </article>
+      <article class="card">
+        <h3>The Gen-Z Penguin (3D)</h3>
+        <p>Upcoming 3D open-world adventure from PIXH Studio.</p>
+      </article>
+      <article class="card">
+        <h3>Indian GTA</h3>
+        <p>Upcoming 3D open-world game currently in development.</p>
+      </article>
+    </section>
+
+    <footer>© PIXH Studio · Official Android APK hosted via GitHub Releases.</footer>
   </main>
 </body>
 </html>
