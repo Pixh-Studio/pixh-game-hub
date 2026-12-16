@@ -59,7 +59,7 @@
     el("adm-g-tags").value = (g.tags || []).join(", ");
     el("adm-g-status").value = g.status || "live";
     el("adm-g-orient").value = g.orientation || "auto";
-    el("adm-g-new").checked = !!g.new;
+    el("adm-g-badge").value = g.badge ?? (g.new ? "new" : "");
   }
 
   function syncCurrentGame() {
