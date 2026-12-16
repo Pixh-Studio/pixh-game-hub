@@ -43,7 +43,8 @@
         "2D",
         "Featured"
       ],
-      "banner": "games/aura-farm/banner.png"
+      "banner": "games/aura-farm/banner.png",
+      "badge": "updated"
     },
     {
       "id": "next-game",
