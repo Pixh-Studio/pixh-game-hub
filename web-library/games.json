@@ -9,7 +9,6 @@
       "badge": "Winter Special ☃️",
       "title": "The Gen-z Penguin",
       "subtitle": "Stay cool.. 🥶",
-      "cta": "Play Now",
       "imageUrl": "games/the-gen-z-penguin/banner.png",
       "gameId": "the-gen-z-penguin"
     }
@@ -70,7 +69,8 @@
       "tags": [
         "Open-World",
         "3D",
-        "18+"
+        "18+",
+        "upcoming"
       ],
       "banner": ""
     }
