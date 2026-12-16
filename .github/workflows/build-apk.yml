@@ -24,13 +24,25 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Stamp Build Number into App
+        run: |
+          sed -i "s/APP_BUILD: [0-9]\+/APP_BUILD: ${{ github.run_number }}/g" android-hub/www/js/app.js
+          sed -i "s/Build v[0-9]\+/Build v${{ github.run_number }}/g" android-hub/www/index.html
+
       - name: Install & Sync Capacitor
         working-directory: android-hub
         run: |
           npm install
           if [ ! -d "android" ]; then npx cap add android; fi
-          if [ -f "assets/icon.png" ]; then npx -y @capacitor/assets generate --android; fi
+          if [ -f "assets/icon.png" ]; then
+            npx -y @capacitor/assets generate --android
+          elif [ -f "assets/PIXH Studio Gradient Gaming Logo.png" ]; then
+            cp "assets/PIXH Studio Gradient Gaming Logo.png" assets/icon.png
+            npx -y @capacitor/assets generate --android
+          fi
           npx cap sync android
+          sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/g" android/app/build.gradle
+          sed -i "s/versionName \".*\"/versionName \"1.0.${{ github.run_number }}\"/g" android/app/build.gradle
 
       - name: Use Google Maven Mirror
         run: |
@@ -49,18 +61,50 @@ jobs:
           }
           EOF
 
-      - name: Build APK
+      - name: Build & Sign Permanent Release APK
         working-directory: android-hub/android
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
+          echo "$KEYSTORE_BASE64" | base64 --decode > "${{ github.workspace }}/release.keystore"
           chmod +x gradlew
-          ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk "${{ github.workspace }}/pixh-games.apk"
-          ls -lh "${{ github.workspace }}/pixh-games.apk"
+          ./gradlew assembleRelease
+          BUILD_TOOLS=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)
+          "$BUILD_TOOLS/zipalign" -v -p 4 app/build/outputs/apk/release/app-release-unsigned.apk app-aligned.apk
+          "$BUILD_TOOLS/apksigner" sign \
+            --ks "${{ github.workspace }}/release.keystore" \
+            --ks-key-alias "$KEY_ALIAS" \
+            --ks-pass "pass:$KEYSTORE_PASSWORD" \
+            --key-pass "pass:$KEY_PASSWORD" \
+            --out "${{ github.workspace }}/pixh-games.apk" \
+            app-aligned.apk
+          "$BUILD_TOOLS/apksigner" verify "${{ github.workspace }}/pixh-games.apk"
+          rm -f "${{ github.workspace }}/release.keystore"
 
       - name: Publish Direct Download Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
-          name: PIXH Games build ${{ github.run_number }}
+          name: PIXH GAME STORE v1.0.${{ github.run_number }}
           files: pixh-games.apk
           fail_on_unmatched_files: true
+
+      - name: Auto-Trigger In-App Update Notification
+        run: |
+          node -e '
+            const fs = require("fs");
+            const p = "web-library/games.json";
+            const d = JSON.parse(fs.readFileSync(p, "utf8"));
+            d.latestBuild = Number(process.env.RUN_NUM);
+            fs.writeFileSync(p, JSON.stringify(d, null, 2) + "\n");
+          '
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add web-library/games.json
+          git commit -m "Auto-update latestBuild to ${{ github.run_number }}" || true
+          git push
+        env:
+          RUN_NUM: ${{ github.run_number }}
