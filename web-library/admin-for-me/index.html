@@ -124,14 +124,14 @@
     /* Main Workspace */
     .workspace {
       display: grid;
-      grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr) minmax(320px, 410px);
       min-height: calc(100vh - 54px);
     }
 
     @media (max-width: 920px) and (orientation: portrait) {
       .workspace { grid-template-columns: 1fr; }
       .preview-stage { order: -1; border-bottom: 1px solid var(--studio-border); }
-      .editor-panel { border-right: none !important; }
+      .editor-panel { border-left: none !important; }
     }
 
     /* Mobile Landscape Studio Layout (Side-by-Side + Auto-Scaled Preview) */
@@ -184,7 +184,7 @@
       .seg-btn, .tool-btn { padding: 4px 8px; font-size: 11px; }
 
       .workspace {
-        grid-template-columns: minmax(260px, 44%) minmax(0, 1fr);
+        grid-template-columns: minmax(0, 1fr) minmax(260px, 44%);
         height: calc(100dvh - 44px);
         min-height: 0;
         overflow: hidden;
@@ -192,7 +192,7 @@
       .editor-panel {
         height: 100%;
         min-height: 0;
-        padding-left: env(safe-area-inset-left);
+        padding-right: env(safe-area-inset-right);
       }
       .editor-tabs { padding: 6px 8px; }
       .tab-btn { padding: 6px 4px; font-size: 11px; }
@@ -214,7 +214,7 @@
         height: 100%;
         min-height: 0;
         overflow: hidden;
-        padding: 6px max(10px, env(safe-area-inset-right)) 8px 10px;
+        padding: 6px 10px 8px max(10px, env(safe-area-inset-left));
         justify-content: flex-start;
         gap: 6px;
       }
@@ -223,8 +223,9 @@
 
     /* Left Editor Panel */
     .editor-panel {
+      order: 2;
       background: rgba(17, 24, 44, 0.94);
-      border-right: 1px solid var(--studio-border);
+      border-left: 1px solid var(--studio-border);
       display: flex;
       flex-direction: column;
       min-width: 0;
@@ -367,6 +368,7 @@
 
     /* Right Live Phone Stage */
     .preview-stage {
+      order: 1;
       display: flex; flex-direction: column; align-items: center;
       padding: 16px 16px 32px; gap: 11px; min-width: 0; overflow-y: auto;
     }
