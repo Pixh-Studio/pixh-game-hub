@@ -213,6 +213,12 @@ function renderGames() {
   el("game-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
   el("empty-state").classList.toggle("hidden", list.length > 0);
 
+  const badgeLabels = {
+    new: "NEW",
+    upcoming: "UPCOMING",
+    updated: "RECENTLY UPDATED"
+  };
+
   list.forEach((game) => {
     const isLive = game.status === "live" && !!game.path;
     const card = document.createElement("article");
@@ -225,12 +231,17 @@ function renderGames() {
       ? `<img class="card-poster-img" src="${esc(bannerUrl)}" alt="${esc(game.title)}" loading="lazy" />`
       : `<div class="card-poster-fallback">${isIconUrl ? `<img src="${esc(resolveMediaUrl(iconVal))}" alt="" />` : esc(iconVal)}</div>`;
 
+    const badgeType = game.badge ?? (game.new ? "new" : "");
+    const badgeHtml = badgeLabels[badgeType]
+      ? `<span class="badge-new badge-type-${badgeType}">${badgeLabels[badgeType]}</span>`
+      : "";
+
     const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
     card.innerHTML = `
       <div class="card-poster">
         ${posterHtml}
-        ${game.new ? '<span class="badge-new">NEW</span>' : ""}
+        ${badgeHtml}
       </div>
       <div class="card-body">
         <h4>${esc(game.title)}</h4>
