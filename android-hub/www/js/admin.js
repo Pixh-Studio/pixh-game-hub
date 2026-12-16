@@ -54,7 +54,6 @@
     const g = draft.games[idx];
     if (!g) return;
     el("adm-g-title").value = g.title || "";
-    el("adm-g-desc").value = g.desc || "";
     el("adm-g-banner").value = g.banner || "";
     el("adm-g-icon").value = g.icon || g.emoji || "";
     el("adm-g-tags").value = (g.tags || []).join(", ");
@@ -67,7 +66,6 @@
     const g = draft.games[currentIdx];
     if (!g) return;
     g.title = el("adm-g-title").value.trim();
-    g.desc = el("adm-g-desc").value.trim();
     g.banner = el("adm-g-banner").value.trim();
     g.icon = el("adm-g-icon").value.trim();
     g.tags = el("adm-g-tags").value.split(",").map((t) => t.trim()).filter(Boolean);
