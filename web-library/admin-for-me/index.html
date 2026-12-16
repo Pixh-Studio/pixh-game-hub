@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#0b1020" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="PIXH Admin" />
+  <link rel="manifest" href="manifest.json" />
   <title>PIXH Admin Studio — Live Store Editor</title>
   <style>
     :root {
@@ -127,10 +128,93 @@
       min-height: calc(100vh - 54px);
     }
 
-    @media (max-width: 920px) {
+    @media (max-width: 920px) and (orientation: portrait) {
       .workspace { grid-template-columns: 1fr; }
       .preview-stage { order: -1; border-bottom: 1px solid var(--studio-border); }
       .editor-panel { border-right: none !important; }
+    }
+
+    /* Mobile Landscape Studio Layout (Side-by-Side + Auto-Scaled Preview) */
+    .phone-scale-box {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform-origin: center center;
+      flex-shrink: 0;
+    }
+
+    .rotate-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 8px 14px;
+      background: linear-gradient(90deg, rgba(0, 230, 138, 0.16), rgba(56, 189, 248, 0.16));
+      border-bottom: 1px solid rgba(0, 230, 138, 0.35);
+      font-size: 12px;
+      color: #e2e8f0;
+    }
+
+    @media (max-width: 780px) and (orientation: portrait) {
+      .rotate-banner { display: flex; }
+    }
+
+    @media (orientation: landscape) and (max-height: 580px) {
+      html, body { height: 100dvh; overflow: hidden; }
+      .studio-header {
+        height: 44px;
+        flex-wrap: nowrap;
+        padding: 4px max(12px, env(safe-area-inset-right)) 4px max(12px, env(safe-area-inset-left));
+        gap: 8px;
+      }
+      .studio-brand-text span { display: none; }
+      .studio-brand-text h1 { font-size: 13px; white-space: nowrap; }
+      .brand-badge { width: 26px; height: 26px; font-size: 11px; border-radius: 7px; }
+      .studio-actions {
+        flex-wrap: nowrap;
+        overflow-x: auto;
+        scrollbar-width: none;
+        gap: 5px;
+      }
+      .studio-actions::-webkit-scrollbar { display: none; }
+      .seg-btn, .tool-btn { padding: 4px 8px; font-size: 11px; }
+
+      .workspace {
+        grid-template-columns: minmax(260px, 44%) minmax(0, 1fr);
+        height: calc(100dvh - 44px);
+        min-height: 0;
+        overflow: hidden;
+      }
+      .editor-panel {
+        height: 100%;
+        min-height: 0;
+        padding-left: env(safe-area-inset-left);
+      }
+      .editor-tabs { padding: 6px 8px; }
+      .tab-btn { padding: 6px 4px; font-size: 11px; }
+      .editor-body {
+        max-height: none;
+        flex: 1;
+        min-height: 0;
+        padding: 9px 10px 24px;
+        gap: 9px;
+      }
+      .control-card { padding: 9px; gap: 8px; }
+      .field label { font-size: 11px; }
+      input[type="text"], input[type="number"], input[type="password"], select {
+        padding: 6px 8px;
+        font-size: 12px;
+      }
+
+      .preview-stage {
+        height: 100%;
+        min-height: 0;
+        overflow: hidden;
+        padding: 6px max(10px, env(safe-area-inset-right)) 6px 10px;
+        justify-content: center;
+        gap: 4px;
+      }
+      .stage-meta { font-size: 10.5px; }
     }
 
     /* Left Editor Panel */
@@ -177,7 +261,7 @@
       max-height: calc(100vh - 110px);
     }
 
-    @media (max-width: 920px) { .editor-body { max-height: none; } }
+    @media (max-width: 920px) and (orientation: portrait) { .editor-body { max-height: none; } }
 
     .tab-pane { display: none; flex-direction: column; gap: 13px; }
     .tab-pane.active { display: flex; }
@@ -541,10 +625,16 @@
         <button class="seg-btn active" data-mode="light">Light</button>
         <button class="seg-btn" data-mode="dark">Dark</button>
       </div>
-      <button class="tool-btn" id="btn-reload">Reload Live</button>
+      <button class="tool-btn" id="btn-fs-landscape" title="Fullscreen Landscape">⛶ Landscape</button>
+      <button class="tool-btn" id="btn-reload">Reload</button>
       <button class="tool-btn primary" id="btn-publish">Publish Live</button>
     </div>
   </header>
+
+  <div class="rotate-banner" id="rotate-banner">
+    <span>Best experienced in Landscape on mobile</span>
+    <button class="tool-btn primary" id="btn-banner-landscape">Switch to Landscape</button>
+  </div>
 
   <main class="workspace">
     <aside class="editor-panel">
@@ -733,6 +823,7 @@
         <span id="stage-label">Live Preview • Portrait • Light Mode</span>
       </div>
 
+      <div class="phone-scale-box" id="phone-scale-box">
       <div class="phone-frame" id="phone-frame">
         <div class="phone-screen" id="phone-screen" data-mode="light">
           <div class="store-scroll" id="store-scroll">
@@ -780,6 +871,7 @@
             </div>
           </div>
         </div>
+      </div>
       </div>
     </section>
   </main>
@@ -1399,8 +1491,70 @@
       $("btn-publish").onclick = publishCatalog;
     }
 
+    function fitPhoneToStage() {
+      const stage = document.querySelector(".preview-stage");
+      const box = $("phone-scale-box");
+      const frame = $("phone-frame");
+      if (!stage || !box || !frame) return;
+
+      const isMobileLand = window.matchMedia("(orientation: landscape) and (max-height: 580px)").matches;
+      const isNarrow = window.innerWidth < 760 && previewOrient === "landscape";
+
+      if (!isMobileLand && !isNarrow) {
+        box.style.transform = "";
+        box.style.width = "";
+        box.style.height = "";
+        return;
+      }
+
+      const rawW = previewOrient === "landscape" ? 700 : 390;
+      const rawH = previewOrient === "landscape" ? 375 : 750;
+      const availW = Math.max(220, stage.clientWidth - 20);
+      const availH = isMobileLand ? Math.max(200, stage.clientHeight - 30) : Math.max(260, window.innerHeight * 0.56);
+      const scale = Math.min(1, availW / rawW, availH / rawH);
+
+      box.style.transform = `scale(${scale.toFixed(3)})`;
+      box.style.width = Math.round(rawW * scale) + "px";
+      box.style.height = Math.round(rawH * scale) + "px";
+    }
+
+    async function enterLandscapeMode() {
+      try {
+        if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch {}
+      try {
+        if (screen.orientation && screen.orientation.lock) {
+          await screen.orientation.lock("landscape");
+        }
+      } catch {}
+      setTimeout(() => {
+        fitPhoneToStage();
+        positionGlassSlider(false);
+      }, 240);
+    }
+
+    $("btn-fs-landscape").onclick = enterLandscapeMode;
+    $("btn-banner-landscape").onclick = enterLandscapeMode;
+
+    // Attempt automatic landscape lock on touch devices when allowed by PWA/fullscreen
+    if (window.matchMedia("(pointer: coarse)").matches) {
+      try { screen.orientation?.lock?.("landscape").catch?.(() => {}); } catch {}
+    }
+
+    window.addEventListener("resize", fitPhoneToStage);
+    window.addEventListener("orientationchange", () => setTimeout(() => { fitPhoneToStage(); positionGlassSlider(false); }, 250));
+
+    const origRenderPhone = renderPhone;
+    renderPhone = function() {
+      origRenderPhone();
+      requestAnimationFrame(fitPhoneToStage);
+    };
+
     bindEvents();
     loadLiveCatalog();
+    requestAnimationFrame(fitPhoneToStage);
   </script>
 </body>
 </html>
