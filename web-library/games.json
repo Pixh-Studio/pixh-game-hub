@@ -3,36 +3,21 @@
   "apkUrl": "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
   "store": {
     "name": "PIXH GAMES STORE",
-    "theme": "glacier-winter",
+    "subtitle": "Lets Enjoy.. 👻😉",
+    "theme": "emerald-neon",
     "banner": {
       "badge": "Winter Special ☃️",
       "title": "The Gen-z Penguin",
-      "subtitle": "Stay cool..🥶",
+      "subtitle": "Stay cool.. 🥶",
+      "cta": "Play Now",
       "imageUrl": "games/the-gen-z-penguin/banner.png",
       "gameId": "the-gen-z-penguin"
     }
   },
   "games": [
     {
-      "id": "aura-farm",
-      "title": "Aura Farm",
-      "desc": "Flex your aura in fast arcade runs",
-      "icon": "⚡",
-      "path": "games/aura-farm/index.html",
-      "orientation": "auto",
-      "status": "live",
-      "new": true,
-      "tags": [
-        "Arcade",
-        "2D",
-        "Featured"
-      ],
-      "banner": "games/aura-farm/banner.png"
-    },
-    {
       "id": "the-gen-z-penguin",
       "title": "The Gen-Z Penguin",
-      "desc": "Don't get cooked on the glacier run",
       "icon": "🐧",
       "path": "games/the-gen-z-penguin/index.html",
       "orientation": "auto",
@@ -46,9 +31,23 @@
       "banner": "games/the-gen-z-penguin/banner.png"
     },
     {
+      "id": "aura-farm",
+      "title": "Aura Farm",
+      "icon": "✨",
+      "path": "games/aura-farm/index.html",
+      "orientation": "auto",
+      "status": "live",
+      "new": false,
+      "tags": [
+        "Arcade",
+        "2D",
+        "Featured"
+      ],
+      "banner": "games/aura-farm/banner.png"
+    },
+    {
       "id": "next-game",
       "title": "The Gen-Z Penguin(3D) Open-World",
-      "desc": "In the works at PIXH Studio",
       "icon": "🔒",
       "path": "",
       "orientation": "auto",
@@ -57,7 +56,23 @@
       "tags": [
         "3D",
         "Upcoming"
-      ]
+      ],
+      "banner": ""
+    },
+    {
+      "id": "new-game-4",
+      "title": "Indian GTA",
+      "icon": "🎮",
+      "path": "",
+      "orientation": "auto",
+      "status": "soon",
+      "new": true,
+      "tags": [
+        "Open-World",
+        "3D",
+        "18+"
+      ],
+      "banner": ""
     }
   ]
 }
