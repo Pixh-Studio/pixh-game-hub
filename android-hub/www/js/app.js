@@ -154,9 +154,10 @@ function renderGames() {
   el("game-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
   el("empty-state").classList.toggle("hidden", list.length > 0);
 
-  list.forEach((game) => {
+list.forEach((game) => {
+    const isLive = game.status === "live" && !!game.path;
     const card = document.createElement("article");
-    card.className = `card glass${game.status !== "live" ? " soon" : ""}`;
+    card.className = `card glass${isLive ? "" : " soon"}`;
 
     const bannerUrl = resolveMediaUrl(game.banner);
     const iconVal = game.icon || game.emoji || "🎮";
@@ -170,17 +171,21 @@ function renderGames() {
     card.innerHTML = `
       <div class="card-poster">
         ${posterHtml}
-        ${game.new && game.status === "live" ? '<span class="badge-new">NEW</span>' : ""}
+        ${game.new && isLive ? '<span class="badge-new">NEW</span>' : ""}
       </div>
       <div class="card-body">
         <h4>${esc(game.title)}</h4>
         <p>${esc(game.desc || "")}</p>
         <div class="tags">${tagsHtml}</div>
+        <button type="button" class="card-play-btn${isLive ? "" : " soon-btn"}"${isLive ? "" : " disabled"}>
+          ${isLive ? "▶ Play" : "Coming Soon"}
+        </button>
       </div>
     `;
     card.onclick = () => {
+      if (!isLive) return;
       vibrate(14);
-      if (game.status === "live" && game.path) openGame(game);
+      openGame(game);
     };
     grid.appendChild(card);
   });
