@@ -1,0 +1,1406 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1020" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="PIXH Admin" />
+  <title>PIXH Admin Studio — Live Store Editor</title>
+  <style>
+    :root {
+      --studio-bg: #0b1020;
+      --studio-panel: #11182c;
+      --studio-card: #18223d;
+      --studio-border: rgba(148, 163, 184, 0.18);
+      --studio-text: #f1f5f9;
+      --studio-muted: #94a3b8;
+      --studio-accent: #00e68a;
+      --studio-accent-soft: rgba(0, 230, 138, 0.15);
+      --studio-danger: #f87171;
+      --studio-warn: #fbbf24;
+      --radius-md: 12px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      background: radial-gradient(circle at 15% 10%, #172546 0%, #0b1020 55%, #070b16 100%);
+      color: var(--studio-text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overflow-x: hidden;
+    }
+
+    /* Top Studio Bar */
+    .studio-header {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 14px;
+      background: rgba(11, 16, 32, 0.92);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--studio-border);
+    }
+
+    .studio-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .brand-badge {
+      width: 32px;
+      height: 32px;
+      border-radius: 9px;
+      background: linear-gradient(135deg, #00e68a, #38bdf8);
+      color: #04131e;
+      font-weight: 900;
+      font-size: 13px;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+
+    .studio-brand-text h1 { font-size: 14px; font-weight: 800; line-height: 1.2; }
+    .studio-brand-text span { font-size: 11px; color: var(--studio-muted); display: block; }
+
+    .studio-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .seg-group {
+      display: inline-flex;
+      background: var(--studio-card);
+      border: 1px solid var(--studio-border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: none;
+      background: transparent;
+      color: var(--studio-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 9px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .seg-btn:hover { color: var(--studio-text); }
+    .seg-btn.active { background: var(--studio-accent); color: #04140e; }
+
+    .tool-btn {
+      border: 1px solid var(--studio-border);
+      background: var(--studio-card);
+      color: var(--studio-text);
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 6px 11px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+    .tool-btn:hover { border-color: rgba(148, 163, 184, 0.45); background: #213054; }
+    .tool-btn.primary { background: var(--studio-accent); border-color: transparent; color: #04140e; }
+    .tool-btn.primary:hover { filter: brightness(1.07); }
+    .tool-btn.danger { color: var(--studio-danger); border-color: rgba(248, 113, 113, 0.3); }
+    .tool-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+
+    /* Main Workspace */
+    .workspace {
+      display: grid;
+      grid-template-columns: minmax(320px, 410px) minmax(0, 1fr);
+      min-height: calc(100vh - 54px);
+    }
+
+    @media (max-width: 920px) {
+      .workspace { grid-template-columns: 1fr; }
+      .preview-stage { order: -1; border-bottom: 1px solid var(--studio-border); }
+      .editor-panel { border-right: none !important; }
+    }
+
+    /* Left Editor Panel */
+    .editor-panel {
+      background: rgba(17, 24, 44, 0.94);
+      border-right: 1px solid var(--studio-border);
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .editor-tabs {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--studio-border);
+      background: rgba(11, 16, 32, 0.45);
+    }
+
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--studio-muted);
+      font-size: 12px;
+      font-weight: 700;
+      padding: 8px 4px;
+      border-radius: 9px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab-btn.active {
+      background: var(--studio-accent-soft);
+      border-color: rgba(0, 230, 138, 0.38);
+      color: #6ee7b7;
+    }
+
+    .editor-body {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 13px;
+      overflow-y: auto;
+      max-height: calc(100vh - 110px);
+    }
+
+    @media (max-width: 920px) { .editor-body { max-height: none; } }
+
+    .tab-pane { display: none; flex-direction: column; gap: 13px; }
+    .tab-pane.active { display: flex; }
+
+    .control-card {
+      background: rgba(24, 34, 61, 0.74);
+      border: 1px solid var(--studio-border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .control-card h2 {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--studio-muted);
+    }
+
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .field label { font-size: 12px; font-weight: 600; color: #cbd5e1; }
+
+    .val-pill {
+      font-size: 11px;
+      font-weight: 700;
+      color: #6ee7b7;
+      background: rgba(0, 230, 138, 0.14);
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    select {
+      width: 100%;
+      background: #0d1426;
+      border: 1px solid var(--studio-border);
+      color: var(--studio-text);
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 13px;
+      font-family: inherit;
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--studio-accent); }
+    input[type="range"] { width: 100%; accent-color: var(--studio-accent); cursor: pointer; }
+    input[type="color"] {
+      width: 38px; height: 28px; border: 1px solid var(--studio-border);
+      border-radius: 7px; background: transparent; cursor: pointer; padding: 2px;
+    }
+
+    .preset-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .preset-btn {
+      display: flex; align-items: center; gap: 8px; padding: 8px 10px;
+      border-radius: 10px; border: 1px solid var(--studio-border);
+      background: #0f172a; color: var(--studio-text); font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .preset-btn.active { border-color: var(--studio-accent); background: var(--studio-accent-soft); }
+    .swatch { width: 15px; height: 15px; border-radius: 999px; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.25); }
+
+    .ratio-pills { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    .ratio-pill {
+      border: 1px solid var(--studio-border); background: #0f172a; color: var(--studio-muted);
+      font-size: 12px; font-weight: 600; padding: 6px 4px; border-radius: 8px; cursor: pointer;
+    }
+    .ratio-pill.active { background: var(--studio-accent); color: #04140e; border-color: transparent; }
+
+    .game-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+    .game-chip {
+      border: 1px solid var(--studio-border); background: #0f172a; color: var(--studio-muted);
+      font-size: 12px; font-weight: 600; padding: 6px 10px; border-radius: 9px; cursor: pointer;
+      max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
+    .game-chip.active { background: var(--studio-accent-soft); border-color: var(--studio-accent); color: #d1fae5; }
+
+    .upload-box {
+      display: flex; flex-direction: column; gap: 8px;
+      padding: 9px; border-radius: 10px;
+      border: 1px dashed rgba(148, 163, 184, 0.35);
+      background: rgba(11, 16, 32, 0.5);
+    }
+
+    .upload-label {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 7px 10px; border-radius: 8px; background: #1e293b; color: #e2e8f0;
+      font-size: 12px; font-weight: 600; cursor: pointer;
+    }
+    .upload-label input { display: none; }
+
+    .status-note { font-size: 11.5px; color: var(--studio-muted); line-height: 1.4; }
+    .status-note.ok { color: #6ee7b7; }
+    .status-note.err { color: var(--studio-danger); }
+
+    /* Right Live Phone Stage */
+    .preview-stage {
+      display: flex; flex-direction: column; align-items: center;
+      padding: 16px 16px 32px; gap: 11px; min-width: 0; overflow-y: auto;
+    }
+
+    .stage-meta {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: center;
+      gap: 8px; font-size: 12px; color: var(--studio-muted);
+    }
+    .stage-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: var(--studio-accent); box-shadow: 0 0 8px rgba(0, 230, 138, 0.7);
+    }
+
+    .phone-frame {
+      width: 390px; max-width: 100%; height: 750px;
+      border-radius: 36px; padding: 10px;
+      background: linear-gradient(145deg, #27324a, #0f1628);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.55), inset 0 1px 1px rgba(255,255,255,0.16);
+      transition: width 0.26s ease, height 0.26s ease;
+      position: relative; flex-shrink: 0;
+    }
+    .phone-frame.landscape { width: 700px; height: 375px; border-radius: 30px; }
+
+    .phone-screen {
+      --accent: #00e68a;
+      --accent-ink: #06131f;
+      --glass-alpha: 0.15;
+      --glass-blur: 5px;
+      --play-alpha: 35%;
+      --card-radius: 16px;
+      --poster-ratio: 16 / 9;
+      --hero-darkness: 0.32;
+
+      width: 100%; height: 100%; border-radius: 26px; overflow: hidden;
+      position: relative; display: flex; flex-direction: column;
+      background: var(--bg-grad); color: var(--ink);
+    }
+    .phone-frame.landscape .phone-screen { border-radius: 22px; }
+
+    .phone-screen[data-mode="light"] {
+      --bg-grad: radial-gradient(circle at 12% 0%, color-mix(in srgb, var(--accent) 28%, #e0f2fe) 0%, #dbeafe 40%, #eef4fb 100%);
+      --glass-tint: 255, 255, 255;
+      --glass-border: rgba(255, 255, 255, 0.78);
+      --glass-specular: rgba(255, 255, 255, 0.94);
+      --glass-shadow: 0 10px 26px rgba(15, 23, 42, 0.08);
+      --ink: #0f172a;
+      --ink-muted: #475569;
+      --rail-bg: rgba(255, 255, 255, 0.48);
+      --tag-bg: rgba(15, 23, 42, 0.06);
+      --tag-ink: #334155;
+      --play-ink: #071926;
+      --soon-bg: rgba(15, 23, 42, 0.07);
+      --soon-ink: #64748b;
+    }
+    .phone-screen[data-mode="dark"] {
+      --bg-grad: radial-gradient(circle at 15% 0%, color-mix(in srgb, var(--accent) 26%, #101935) 0%, #0b1122 46%, #070b15 100%);
+      --glass-tint: 22, 33, 62;
+      --glass-border: rgba(255, 255, 255, 0.2);
+      --glass-specular: rgba(255, 255, 255, 0.36);
+      --glass-shadow: 0 12px 30px rgba(0, 0, 0, 0.38);
+      --ink: #f8fafc;
+      --ink-muted: #94a3b8;
+      --rail-bg: rgba(255, 255, 255, 0.08);
+      --tag-bg: rgba(255, 255, 255, 0.08);
+      --tag-ink: #cbd5e1;
+      --play-ink: #ffffff;
+      --soon-bg: rgba(255, 255, 255, 0.07);
+      --soon-ink: #94a3b8;
+    }
+
+    .store-scroll { flex: 1; overflow-y: auto; overflow-x: hidden; scrollbar-width: thin; }
+
+    /* Morphing Topbar */
+    .store-topbar {
+      position: sticky; top: 0; z-index: 20; height: 58px; padding: 0 14px;
+      display: flex; align-items: center; gap: 9px;
+      background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.22));
+      backdrop-filter: blur(var(--glass-blur)) saturate(175%);
+      border-bottom: 1px solid var(--glass-border);
+      transition: background 0.24s ease, box-shadow 0.24s ease;
+    }
+    .store-topbar.is-scrolled {
+      background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.42));
+      box-shadow: 0 8px 22px rgba(0,0,0,0.14), inset 0 1px 0 var(--glass-specular);
+    }
+    .store-logo {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--accent), #38bdf8);
+      color: var(--accent-ink); font-weight: 900; font-size: 13px;
+      display: grid; place-items: center; flex-shrink: 0;
+    }
+    .topbar-middle { flex: 1; min-width: 0; position: relative; display: flex; align-items: center; overflow: hidden; }
+    .store-titles { width: 100%; min-width: 0; transition: transform 0.28s ease, opacity 0.22s ease; }
+    .store-topbar.is-scrolled .store-titles { transform: translateY(-135%); opacity: 0; max-height: 0; position: absolute; pointer-events: none; }
+    .store-title { font-size: 14.5px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .store-sub { font-size: 11px; color: var(--ink-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .topbar-dock-slot { width: 100%; min-width: 0; display: none; }
+    .store-topbar.is-scrolled .topbar-dock-slot { display: block; }
+
+    .top-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .icon-btn {
+      width: 33px; height: 33px; border-radius: 10px;
+      border: 1px solid var(--glass-border);
+      background: rgba(var(--glass-tint), var(--glass-alpha));
+      color: var(--ink); display: grid; place-items: center;
+    }
+
+    .store-main { padding: 12px 14px 160px; display: flex; flex-direction: column; gap: 12px; }
+
+    /* Hero */
+    .hero-card {
+      position: relative; width: 100%; aspect-ratio: 16 / 9;
+      border-radius: calc(var(--card-radius) + 3px); overflow: hidden;
+      border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, #1e293b), #0f172a);
+    }
+    .hero-bg { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .hero-scrim {
+      position: absolute; inset: 0;
+      background: linear-gradient(135deg, rgba(8,15,30,calc(var(--hero-darkness) + 0.16)), rgba(8,15,30,calc(var(--hero-darkness) * 0.45)) 55%, rgba(8,15,30,calc(var(--hero-darkness) + 0.1)));
+    }
+    .hero-glass-plaque {
+      position: absolute; top: 10px; left: 10px; z-index: 3; max-width: 66%;
+      padding: 8px 11px 9px; border-radius: 14px;
+      background: linear-gradient(135deg, rgba(255,255,255,0.28), rgba(255,255,255,0.06));
+      backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(185%);
+      border: 1px solid rgba(255,255,255,0.48);
+      box-shadow: 0 10px 24px rgba(0,0,0,0.26), inset 0 1.5px 1px rgba(255,255,255,0.68);
+      overflow: hidden; display: flex; flex-direction: column; align-items: flex-start; gap: 3px;
+    }
+    .hero-glass-plaque::after {
+      content: ""; position: absolute; inset: -20% -60%; width: 55%;
+      background: linear-gradient(105deg, transparent 25%, rgba(255,255,255,0.42) 50%, transparent 75%);
+      transform: translateX(-140%) skewX(-22deg);
+      animation: glassSheen 4.6s cubic-bezier(0.25, 0.8, 0.25, 1) infinite;
+      pointer-events: none;
+    }
+    @keyframes glassSheen {
+      0%, 58% { transform: translateX(-140%) skewX(-22deg); }
+      100% { transform: translateX(340%) skewX(-22deg); }
+    }
+    .hero-badge {
+      padding: 2.5px 8px; border-radius: 999px; font-size: 9.5px; font-weight: 800;
+      background: color-mix(in srgb, var(--accent) 80%, rgba(255,255,255,0.2));
+      border: 1px solid rgba(255,255,255,0.45); color: var(--accent-ink);
+    }
+    .hero-title { font-size: 16px; font-weight: 800; color: #fff; line-height: 1.15; }
+    .hero-sub { font-size: 11px; color: rgba(248,250,252,0.92); }
+    .hero-cta {
+      position: absolute; right: 11px; bottom: 11px; z-index: 3;
+      border: 1px solid rgba(255,255,255,0.58); padding: 8px 14px; border-radius: 12px;
+      font-size: 12px; font-weight: 800; color: var(--accent-ink);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 84%, rgba(255,255,255,0.32)), color-mix(in srgb, var(--accent) 68%, rgba(15,23,42,0.16)));
+      box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 42%, rgba(0,0,0,0.32));
+    }
+
+    /* Sliding Glass Tag Bar */
+    .filter-host { height: 42px; display: flex; align-items: center; flex-shrink: 0; }
+    .filter-track-shell {
+      width: 100%; overflow-x: auto; scrollbar-width: none; border-radius: 999px;
+      background: var(--rail-bg);
+      backdrop-filter: blur(calc(var(--glass-blur) + 4px)) saturate(175%);
+      border: 1px solid var(--glass-border); padding: 3px;
+    }
+    .filter-track-shell::-webkit-scrollbar { display: none; }
+    .store-topbar.is-scrolled .filter-track-shell { background: rgba(var(--glass-tint), 0.72); padding: 2.5px; }
+    .filter-track { position: relative; display: inline-flex; align-items: center; gap: 3px; min-width: 100%; }
+    .glass-pill-slider {
+      position: absolute; top: 0; bottom: 0; left: 0; z-index: 1; border-radius: 999px;
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 56%, rgba(255,255,255,0.55)), color-mix(in srgb, var(--accent) 38%, rgba(255,255,255,0.16)));
+      backdrop-filter: blur(14px) saturate(200%);
+      border: 1px solid rgba(255,255,255,0.72); pointer-events: none;
+      transition: transform 0.36s cubic-bezier(0.34, 1.32, 0.64, 1), width 0.36s cubic-bezier(0.34, 1.32, 0.64, 1);
+    }
+    .filter-pill {
+      position: relative; z-index: 2; flex-shrink: 0; border: 0; background: transparent;
+      color: var(--ink); font-size: 11.5px; font-weight: 700; padding: 6px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+    }
+    .filter-pill.active { color: var(--accent-ink); }
+
+    .section-head { display: flex; justify-content: space-between; align-items: center; }
+    .section-head h3 { font-size: 14px; font-weight: 800; }
+    .section-count { font-size: 12px; color: var(--ink-muted); font-weight: 600; }
+
+    .games-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+    .phone-frame.landscape .store-topbar { height: 50px; padding: 0 18px; }
+    .phone-frame.landscape .hero-card { aspect-ratio: auto; height: 152px; }
+    .phone-frame.landscape .hero-glass-plaque { max-width: 48%; }
+    .phone-frame.landscape .games-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+    .game-card {
+      border-radius: var(--card-radius); overflow: hidden;
+      background: rgba(var(--glass-tint), var(--glass-alpha));
+      backdrop-filter: blur(var(--glass-blur)) saturate(165%);
+      border: 1px solid var(--glass-border); box-shadow: var(--glass-shadow);
+      display: flex; flex-direction: column;
+    }
+    .card-poster {
+      position: relative; width: 100%; aspect-ratio: var(--poster-ratio);
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 26%, rgba(var(--glass-tint), 0.7)), rgba(var(--glass-tint), 0.4));
+      display: grid; place-items: center; overflow: hidden;
+    }
+    .card-poster img { width: 100%; height: 100%; object-fit: cover; display: block; }
+    .poster-placeholder {
+      width: 40px; height: 40px; border-radius: 12px;
+      background: rgba(var(--glass-tint), 0.7); border: 1px solid var(--glass-border);
+      display: grid; place-items: center; font-size: 20px;
+    }
+    .badge-new {
+      position: absolute; top: 6px; right: 6px; font-size: 8.5px; font-weight: 800;
+      letter-spacing: 0.35px; white-space: nowrap; max-width: calc(100% - 12px);
+      overflow: hidden; text-overflow: ellipsis; padding: 2.5px 7px; border-radius: 7px;
+      border: 1px solid rgba(255,255,255,0.45); box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+    }
+    .badge-type-new { background: var(--accent); color: var(--accent-ink); }
+    .badge-type-upcoming { background: rgba(251, 191, 36, 0.92); color: #1c1006; }
+    .badge-type-updated { background: rgba(56, 189, 248, 0.92); color: #04131f; }
+
+    .card-body { padding: 9px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+    .card-title { font-size: 12.5px; font-weight: 700; line-height: 1.25; }
+    .card-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+    .card-tag { font-size: 9.5px; font-weight: 600; padding: 2px 6px; border-radius: 6px; background: var(--tag-bg); color: var(--tag-ink); }
+    .play-btn {
+      margin-top: auto; width: 100%; border-radius: 9px; padding: 6.5px 9px; font-size: 11.5px; font-weight: 800;
+      background: color-mix(in srgb, var(--accent) var(--play-alpha), transparent);
+      border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--glass-specular));
+      color: var(--play-ink);
+    }
+    .play-btn.soon { background: var(--soon-bg); border-color: transparent; color: var(--soon-ink); }
+
+    /* Toast */
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; z-index: 60;
+      background: #0f172a; color: #f8fafc; border: 1px solid rgba(0, 230, 138, 0.5);
+      padding: 10px 14px; border-radius: 11px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45); opacity: 0; transform: translateY(10px);
+      pointer-events: none; transition: all 0.2s ease;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="studio-header">
+    <div class="studio-brand">
+      <div class="brand-badge">PX</div>
+      <div class="studio-brand-text">
+        <h1>PIXH Admin Studio</h1>
+        <span id="conn-label">Live GitHub + Cloudflare Visual Editor</span>
+      </div>
+    </div>
+
+    <div class="studio-actions">
+      <div class="seg-group">
+        <button class="seg-btn active" data-orient="portrait">Portrait</button>
+        <button class="seg-btn" data-orient="landscape">Landscape</button>
+      </div>
+      <div class="seg-group">
+        <button class="seg-btn active" data-mode="light">Light</button>
+        <button class="seg-btn" data-mode="dark">Dark</button>
+      </div>
+      <button class="tool-btn" id="btn-reload">Reload Live</button>
+      <button class="tool-btn primary" id="btn-publish">Publish Live</button>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <aside class="editor-panel">
+      <nav class="editor-tabs">
+        <button class="tab-btn active" data-tab="theme">UI &amp; Glass</button>
+        <button class="tab-btn" data-tab="hero">Hero</button>
+        <button class="tab-btn" data-tab="games">Games</button>
+        <button class="tab-btn" data-tab="github">GitHub</button>
+      </nav>
+
+      <div class="editor-body">
+
+        <!-- TAB 1: UI & GLASS -->
+        <section class="tab-pane active" id="pane-theme">
+          <div class="control-card">
+            <h2>Theme Presets</h2>
+            <div class="preset-grid">
+              <button class="preset-btn active" data-preset="emerald-neon"><span class="swatch" style="background:#00e68a"></span>Emerald Neon</button>
+              <button class="preset-btn" data-preset="glacier-winter"><span class="swatch" style="background:#38bdf8"></span>Glacier Cyan</button>
+              <button class="preset-btn" data-preset="pixh-dark"><span class="swatch" style="background:#a3ff12"></span>PIXH Lime</button>
+              <button class="preset-btn" data-preset="festive-gold"><span class="swatch" style="background:#fbbf24"></span>Festive Gold</button>
+            </div>
+            <div class="field-row" style="margin-top:4px;">
+              <label for="inp-accent">Custom Accent Color</label>
+              <div style="display:flex;align-items:center;gap:8px;">
+                <span class="val-pill" id="val-accent">#00e68a</span>
+                <input type="color" id="inp-accent" value="#00e68a" />
+              </div>
+            </div>
+          </div>
+
+          <div class="control-card">
+            <h2>Live Glass &amp; Card Controls</h2>
+            <div class="field">
+              <div class="field-row"><label for="inp-glass-alpha">Glass Transparency</label><span class="val-pill" id="val-glass-alpha">15%</span></div>
+              <input type="range" id="inp-glass-alpha" min="10" max="85" value="15" />
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="inp-glass-blur">Glass Blur</label><span class="val-pill" id="val-glass-blur">5px</span></div>
+              <input type="range" id="inp-glass-blur" min="0" max="24" value="5" />
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="inp-play-alpha">Play Button Opacity</label><span class="val-pill" id="val-play-alpha">35%</span></div>
+              <input type="range" id="inp-play-alpha" min="15" max="90" value="35" />
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="inp-card-radius">Card Corner Radius</label><span class="val-pill" id="val-card-radius">16px</span></div>
+              <input type="range" id="inp-card-radius" min="8" max="28" value="16" />
+            </div>
+            <div class="field">
+              <div class="field-row"><label for="inp-hero-dark">Hero Scrim Darkness</label><span class="val-pill" id="val-hero-dark">32%</span></div>
+              <input type="range" id="inp-hero-dark" min="5" max="75" value="32" />
+            </div>
+            <div class="field">
+              <label>Card Poster Aspect Ratio</label>
+              <div class="ratio-pills">
+                <button class="ratio-pill active" data-ratio="16 / 9">16:9</button>
+                <button class="ratio-pill" data-ratio="16 / 10">16:10</button>
+                <button class="ratio-pill" data-ratio="3 / 2">3:2</button>
+                <button class="ratio-pill" data-ratio="4 / 3">4:3</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: STORE & HERO -->
+        <section class="tab-pane" id="pane-hero">
+          <div class="control-card">
+            <h2>Store Header &amp; APK Update</h2>
+            <div class="field"><label for="inp-store-name">Store Title</label><input type="text" id="inp-store-name" /></div>
+            <div class="field"><label for="inp-store-sub">Store Subtitle</label><input type="text" id="inp-store-sub" /></div>
+            <div class="field"><label for="inp-latest-build">Latest APK Build # (triggers in-app update)</label><input type="number" id="inp-latest-build" min="1" /></div>
+          </div>
+
+          <div class="control-card">
+            <h2>Hero Banner</h2>
+            <div class="field"><label for="inp-hero-badge">Badge Pill</label><input type="text" id="inp-hero-badge" /></div>
+            <div class="field"><label for="inp-hero-title">Hero Title</label><input type="text" id="inp-hero-title" /></div>
+            <div class="field"><label for="inp-hero-sub">Hero Subtitle</label><input type="text" id="inp-hero-sub" /></div>
+            <div class="field"><label for="inp-hero-cta">Bottom-Right Button Label</label><input type="text" id="inp-hero-cta" /></div>
+            <div class="field"><label for="inp-hero-game">Linked Game</label><select id="inp-hero-game"></select></div>
+            <div class="field"><label for="inp-hero-img">Hero Image Path or URL</label><input type="text" id="inp-hero-img" placeholder="games/the-gen-z-penguin/banner.png" /></div>
+            <div class="upload-box">
+              <label class="upload-label">Pick Hero Banner Image (PNG/JPG)<input type="file" id="inp-hero-file" accept="image/*" /></label>
+              <button class="tool-btn primary" id="btn-upload-hero" disabled>Upload Hero Banner to GitHub</button>
+              <span class="status-note" id="hero-upload-status">Pick an image to preview &amp; upload to web-library/games/hero-banner.png</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: GAMES -->
+        <section class="tab-pane" id="pane-games">
+          <div class="control-card">
+            <div class="field-row">
+              <h2>Store Games</h2>
+              <button class="tool-btn primary" id="btn-add-game" style="padding:4px 10px;">+ Add Game</button>
+            </div>
+            <div class="game-chips" id="editor-game-chips"></div>
+          </div>
+
+          <div class="control-card" id="game-editor-card">
+            <div class="field-row">
+              <h2>Edit Selected Game</h2>
+              <div style="display:flex;gap:5px;">
+                <button class="tool-btn" id="btn-move-up" style="padding:4px 8px;">↑</button>
+                <button class="tool-btn" id="btn-move-down" style="padding:4px 8px;">↓</button>
+                <button class="tool-btn danger" id="btn-del-game" style="padding:4px 9px;">Delete</button>
+              </div>
+            </div>
+
+            <div class="field"><label for="inp-g-id">Game ID (folder name)</label><input type="text" id="inp-g-id" /></div>
+            <div class="field"><label for="inp-g-title">Game Title</label><input type="text" id="inp-g-title" /></div>
+            <div class="field"><label for="inp-g-tags">Tags (comma separated)</label><input type="text" id="inp-g-tags" /></div>
+
+            <div class="field-row">
+              <div class="field" style="flex:1;">
+                <label for="inp-g-status">Status</label>
+                <select id="inp-g-status">
+                  <option value="live">Live (Playable)</option>
+                  <option value="soon">Coming Soon</option>
+                </select>
+              </div>
+              <div class="field" style="flex:1;">
+                <label for="inp-g-badge">Corner Badge</label>
+                <select id="inp-g-badge">
+                  <option value="">None</option>
+                  <option value="new">NEW</option>
+                  <option value="upcoming">UPCOMING</option>
+                  <option value="updated">RECENTLY UPDATED</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="field-row">
+              <div class="field" style="flex:1;">
+                <label for="inp-g-orient">Orientation</label>
+                <select id="inp-g-orient">
+                  <option value="auto">Auto</option>
+                  <option value="portrait">Portrait</option>
+                  <option value="landscape">Landscape</option>
+                </select>
+              </div>
+              <div class="field" style="width:92px;">
+                <label for="inp-g-icon">Fallback Icon</label>
+                <input type="text" id="inp-g-icon" />
+              </div>
+            </div>
+
+            <div class="field"><label for="inp-g-path">Game Entry Path</label><input type="text" id="inp-g-path" placeholder="games/my-game/index.html" /></div>
+            <div class="field"><label for="inp-g-banner">Poster Banner Path or URL</label><input type="text" id="inp-g-banner" placeholder="games/my-game/banner.png" /></div>
+
+            <div class="upload-box">
+              <label class="upload-label">Pick Game Poster Image (16:9)<input type="file" id="inp-g-file" accept="image/*" /></label>
+              <button class="tool-btn primary" id="btn-upload-game" disabled>Upload Poster to GitHub</button>
+              <span class="status-note" id="game-upload-status">Uploads directly to web-library/games/&lt;id&gt;/banner.png</span>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: GITHUB AUTH -->
+        <section class="tab-pane" id="pane-github">
+          <div class="control-card">
+            <h2>GitHub Publishing Token</h2>
+            <p class="status-note">
+              Saved only in this browser's localStorage. Used to commit <code>web-library/games.json</code> and uploaded banners directly to <code>Pixh-Studio/pixh-game-hub</code>.
+            </p>
+            <div class="field">
+              <label for="inp-gh-token">Fine-Grained GitHub Token</label>
+              <input type="password" id="inp-gh-token" placeholder="github_pat_..." />
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="tool-btn primary" id="btn-save-token" style="flex:1;">Save Token</button>
+              <button class="tool-btn danger" id="btn-clear-token">Clear</button>
+            </div>
+            <p class="status-note" id="auth-status"></p>
+          </div>
+        </section>
+
+      </div>
+    </aside>
+
+    <!-- Right Live Phone Preview -->
+    <section class="preview-stage">
+      <div class="stage-meta">
+        <span class="stage-dot"></span>
+        <span id="stage-label">Live Preview • Portrait • Light Mode</span>
+      </div>
+
+      <div class="phone-frame" id="phone-frame">
+        <div class="phone-screen" id="phone-screen" data-mode="light">
+          <div class="store-scroll" id="store-scroll">
+            <header class="store-topbar" id="store-topbar">
+              <div class="store-logo">PX</div>
+              <div class="topbar-middle">
+                <div class="store-titles">
+                  <div class="store-title" id="pv-store-title">PIXH GAMES STORE</div>
+                  <div class="store-sub" id="pv-store-sub">Lets Enjoy.. 👻😉</div>
+                </div>
+                <div class="topbar-dock-slot" id="topbar-dock-slot"></div>
+              </div>
+              <div class="top-actions">
+                <div class="icon-btn">🔍</div>
+                <div class="icon-btn">⚙️</div>
+              </div>
+            </header>
+
+            <div class="store-main">
+              <section class="hero-card" id="pv-hero">
+                <img class="hero-bg hidden" id="pv-hero-img" alt="Hero" />
+                <div class="hero-scrim"></div>
+                <div class="hero-glass-plaque">
+                  <span class="hero-badge" id="pv-hero-badge"></span>
+                  <h2 class="hero-title" id="pv-hero-title"></h2>
+                  <p class="hero-sub" id="pv-hero-sub"></p>
+                </div>
+                <button class="hero-cta" id="pv-hero-cta">Play Now</button>
+              </section>
+
+              <div class="filter-host" id="hero-filter-host">
+                <div class="filter-track-shell" id="filter-track-shell">
+                  <div class="filter-track" id="pv-filters">
+                    <div class="glass-pill-slider" id="glass-pill-slider"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="section-head">
+                <h3 id="pv-section-title">All Games</h3>
+                <span class="section-count" id="pv-section-count"></span>
+              </div>
+
+              <div class="games-grid" id="pv-games-grid"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const CONFIG = {
+      LIBRARY_URL: "https://pixh-game-hub.pixhstudio.workers.dev",
+      GH_OWNER: "Pixh-Studio",
+      GH_REPO: "pixh-game-hub",
+      GH_FILE: "web-library/games.json"
+    };
+
+    const PRESETS = {
+      "emerald-neon": "#00e68a",
+      "glacier-winter": "#38bdf8",
+      "pixh-dark": "#a3ff12",
+      "festive-gold": "#fbbf24"
+    };
+
+    const DEFAULT_UI = {
+      accent: "#00e68a",
+      glassAlpha: 0.15,
+      glassBlur: 5,
+      playAlpha: 35,
+      cardRadius: 16,
+      posterRatio: "16 / 9",
+      heroDarkness: 0.32
+    };
+
+    const FALLBACK_CATALOG = {
+      latestBuild: 16,
+      apkUrl: "https://github.com/Pixh-Studio/pixh-game-hub/releases/latest/download/pixh-games.apk",
+      store: {
+        name: "PIXH GAMES STORE",
+        subtitle: "Lets Enjoy.. 👻😉",
+        theme: "emerald-neon",
+        ui: { ...DEFAULT_UI },
+        banner: {
+          badge: "Winter Special ☃️",
+          title: "The Gen-z Penguin",
+          subtitle: "Stay cool.. 🥶",
+          cta: "Play Now",
+          imageUrl: "games/the-gen-z-penguin/banner.png",
+          gameId: "the-gen-z-penguin"
+        }
+      },
+      games: [
+        { id: "the-gen-z-penguin", title: "The Gen-Z Penguin", icon: "🐧", path: "games/the-gen-z-penguin/index.html", orientation: "auto", status: "live", badge: "new", new: true, tags: ["Runner", "2D", "Featured"], banner: "games/the-gen-z-penguin/banner.png" },
+        { id: "aura-farm", title: "Aura Farm", icon: "✨", path: "games/aura-farm/index.html", orientation: "auto", status: "live", badge: "", new: false, tags: ["Arcade", "2D", "Featured"], banner: "games/aura-farm/banner.png" },
+        { id: "next-game", title: "The Gen-Z Penguin(3D) Open-World", icon: "🔒", path: "", orientation: "auto", status: "soon", badge: "upcoming", new: false, tags: ["3D", "Upcoming"], banner: "" },
+        { id: "new-game-4", title: "Indian GTA", icon: "🎮", path: "", orientation: "auto", status: "soon", badge: "new", new: true, tags: ["Open-World", "3D", "18+"], banner: "" }
+      ]
+    };
+
+    const TOKEN_KEY = "pixh_admin_gh_token";
+    let catalog = JSON.parse(JSON.stringify(FALLBACK_CATALOG));
+    let previewMode = "light";
+    let previewOrient = "portrait";
+    let activeTag = "All";
+    let selectedIdx = 0;
+    let isTagsDocked = false;
+    let pendingHeroFile = null;
+    let pendingGameFile = null;
+    let localPreviewMap = {};
+    let toastTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const t = $("toast");
+      t.textContent = msg;
+      t.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove("show"), 2600);
+    }
+
+    function getToken() {
+      try { return localStorage.getItem(TOKEN_KEY) || ""; } catch { return ""; }
+    }
+
+    function setToken(val) {
+      try {
+        if (val) localStorage.setItem(TOKEN_KEY, val);
+        else localStorage.removeItem(TOKEN_KEY);
+      } catch {}
+    }
+
+    function resolveMedia(url = "") {
+      const clean = String(url).trim();
+      if (!clean) return "";
+      if (localPreviewMap[clean]) return localPreviewMap[clean];
+      if (/^(https?:|data:)/i.test(clean)) return clean;
+      return `${CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}`;
+    }
+
+    function contrastInk(hex) {
+      const clean = (hex || "#00e68a").replace("#", "");
+      if (clean.length !== 6) return "#06131f";
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56 ? "#06131f" : "#ffffff";
+    }
+
+    function ensureShape(data) {
+      const d = JSON.parse(JSON.stringify(data || FALLBACK_CATALOG));
+      d.store = d.store || {};
+      d.store.name = d.store.name || "PIXH GAMES STORE";
+      d.store.subtitle = d.store.subtitle || "Lets Enjoy.. 👻😉";
+      d.store.theme = d.store.theme || "emerald-neon";
+      d.store.ui = { ...DEFAULT_UI, ...(d.store.ui || {}) };
+      d.store.banner = d.store.banner || {};
+      d.games = Array.isArray(d.games) ? d.games : [];
+      return d;
+    }
+
+    async function loadLiveCatalog() {
+      try {
+        const res = await fetch(`${CONFIG.LIBRARY_URL}/games.json?t=${Date.now()}`, { cache: "no-store" });
+        if (!res.ok) throw new Error("HTTP " + res.status);
+        catalog = ensureShape(await res.json());
+        $("conn-label").textContent = `Connected • Build v${catalog.latestBuild || 1} • ${catalog.games.length} games`;
+        showToast("Loaded live games.json");
+      } catch {
+        catalog = ensureShape(catalog);
+        $("conn-label").textContent = "Offline Preview Mode (Publish uses GitHub API)";
+      }
+      syncControls();
+      renderPhone();
+    }
+
+    function positionGlassSlider(animate = true) {
+      const slider = $("glass-pill-slider");
+      const track = $("pv-filters");
+      const activeBtn = track.querySelector(".filter-pill.active");
+      if (!slider || !activeBtn) return;
+      if (!animate) slider.style.transition = "none";
+      slider.style.width = activeBtn.offsetWidth + "px";
+      slider.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+      if (!animate) { slider.getBoundingClientRect(); slider.style.transition = ""; }
+    }
+
+    function handleStoreScroll() {
+      const scroller = $("store-scroll");
+      const hero = $("pv-hero");
+      const topbar = $("store-topbar");
+      const shell = $("filter-track-shell");
+      const dockSlot = $("topbar-dock-slot");
+      const heroHost = $("hero-filter-host");
+
+      const dockAt = Math.max(96, hero.offsetHeight + 18);
+      const undockAt = Math.max(60, dockAt - 28);
+      const y = scroller.scrollTop;
+
+      let nextDocked = isTagsDocked;
+      if (!isTagsDocked && y >= dockAt) nextDocked = true;
+      else if (isTagsDocked && y <= undockAt) nextDocked = false;
+
+      if (nextDocked !== isTagsDocked) {
+        isTagsDocked = nextDocked;
+        const prevLeft = shell.scrollLeft;
+        topbar.classList.toggle("is-scrolled", nextDocked);
+        (nextDocked ? dockSlot : heroHost).appendChild(shell);
+        shell.scrollLeft = prevLeft;
+        requestAnimationFrame(() => positionGlassSlider(false));
+      }
+    }
+
+    function renderPhone() {
+      const ui = catalog.store.ui;
+      const frame = $("phone-frame");
+      const screen = $("phone-screen");
+
+      frame.classList.toggle("landscape", previewOrient === "landscape");
+      screen.dataset.mode = previewMode;
+      screen.style.setProperty("--accent", ui.accent);
+      screen.style.setProperty("--accent-ink", contrastInk(ui.accent));
+      screen.style.setProperty("--glass-alpha", String(ui.glassAlpha));
+      screen.style.setProperty("--glass-blur", ui.glassBlur + "px");
+      screen.style.setProperty("--play-alpha", ui.playAlpha + "%");
+      screen.style.setProperty("--card-radius", ui.cardRadius + "px");
+      screen.style.setProperty("--poster-ratio", ui.posterRatio);
+      screen.style.setProperty("--hero-darkness", String(ui.heroDarkness));
+
+      $("stage-label").textContent = `Live Preview • ${previewOrient === "landscape" ? "Landscape" : "Portrait"} • ${previewMode === "light" ? "Light" : "Dark"} Mode`;
+      $("pv-store-title").textContent = catalog.store.name;
+      $("pv-store-sub").textContent = catalog.store.subtitle || "";
+
+      const b = catalog.store.banner || {};
+      const heroSrc = pendingHeroFile?.dataUrl || resolveMedia(b.imageUrl);
+      const heroImg = $("pv-hero-img");
+      if (heroSrc) { heroImg.src = heroSrc; heroImg.classList.remove("hidden"); }
+      else { heroImg.classList.add("hidden"); }
+
+      $("pv-hero-badge").textContent = b.badge || "";
+      $("pv-hero-badge").classList.toggle("hidden", !b.badge);
+      $("pv-hero-title").textContent = b.title || "";
+      $("pv-hero-sub").textContent = b.subtitle || "";
+      $("pv-hero-cta").textContent = b.cta || "Play Now";
+
+      // Filters
+      const tagSet = new Set(["All"]);
+      catalog.games.forEach((g) => (g.tags || []).forEach((t) => tagSet.add(t)));
+      if (!tagSet.has(activeTag)) activeTag = "All";
+
+      const track = $("pv-filters");
+      const slider = $("glass-pill-slider");
+      track.querySelectorAll(".filter-pill").forEach((n) => n.remove());
+      tagSet.forEach((tag) => {
+        const btn = document.createElement("button");
+        btn.className = "filter-pill" + (tag === activeTag ? " active" : "");
+        btn.textContent = tag;
+        btn.onclick = () => {
+          activeTag = tag;
+          track.querySelectorAll(".filter-pill").forEach((b) => b.classList.toggle("active", b.textContent === activeTag));
+          positionGlassSlider(true);
+          btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+          renderGamesGrid();
+        };
+        track.appendChild(btn);
+      });
+      if (!slider.parentElement) track.prepend(slider);
+      requestAnimationFrame(() => positionGlassSlider(false));
+
+      renderGamesGrid();
+    }
+
+    function renderGamesGrid() {
+      const badgeLabels = { new: "NEW", upcoming: "UPCOMING", updated: "RECENTLY UPDATED" };
+      const list = catalog.games.filter((g) => activeTag === "All" || (g.tags || []).includes(activeTag));
+      $("pv-section-title").textContent = activeTag === "All" ? "All Games" : `${activeTag} Games`;
+      $("pv-section-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
+
+      const grid = $("pv-games-grid");
+      grid.innerHTML = "";
+      list.forEach((g) => {
+        const card = document.createElement("article");
+        card.className = "game-card";
+        const poster = document.createElement("div");
+        poster.className = "card-poster";
+
+        const imgSrc = resolveMedia(g.banner);
+        if (imgSrc) {
+          const img = document.createElement("img");
+          img.src = imgSrc;
+          img.alt = g.title;
+          img.onerror = () => { img.remove(); poster.innerHTML = `<div class="poster-placeholder">${g.icon || "🎮"}</div>`; };
+          poster.appendChild(img);
+        } else {
+          const ph = document.createElement("div");
+          ph.className = "poster-placeholder";
+          ph.textContent = g.icon || "🎮";
+          poster.appendChild(ph);
+        }
+
+        const badgeType = g.badge ?? (g.new ? "new" : "");
+        if (badgeLabels[badgeType]) {
+          const nb = document.createElement("span");
+          nb.className = `badge-new badge-type-${badgeType}`;
+          nb.textContent = badgeLabels[badgeType];
+          poster.appendChild(nb);
+        }
+
+        const body = document.createElement("div");
+        body.className = "card-body";
+        const title = document.createElement("div");
+        title.className = "card-title";
+        title.textContent = g.title || "Untitled";
+
+        const tags = document.createElement("div");
+        tags.className = "card-tags";
+        (g.tags || []).slice(0, 3).forEach((t) => {
+          const sp = document.createElement("span");
+          sp.className = "card-tag";
+          sp.textContent = t;
+          tags.appendChild(sp);
+        });
+
+        const btn = document.createElement("button");
+        btn.className = "play-btn" + (g.status === "live" ? "" : " soon");
+        btn.textContent = g.status === "live" ? "▶ Play" : "Coming Soon";
+        body.append(title, tags, btn);
+        card.append(poster, body);
+        grid.appendChild(card);
+      });
+    }
+
+    function syncControls() {
+      const ui = catalog.store.ui;
+      document.querySelectorAll("[data-preset]").forEach((b) => b.classList.toggle("active", b.dataset.preset === catalog.store.theme));
+      $("inp-accent").value = ui.accent;
+      $("val-accent").textContent = ui.accent;
+      $("inp-glass-alpha").value = Math.round(ui.glassAlpha * 100);
+      $("val-glass-alpha").textContent = Math.round(ui.glassAlpha * 100) + "%";
+      $("inp-glass-blur").value = ui.glassBlur;
+      $("val-glass-blur").textContent = ui.glassBlur + "px";
+      $("inp-play-alpha").value = ui.playAlpha;
+      $("val-play-alpha").textContent = ui.playAlpha + "%";
+      $("inp-card-radius").value = ui.cardRadius;
+      $("val-card-radius").textContent = ui.cardRadius + "px";
+      $("inp-hero-dark").value = Math.round(ui.heroDarkness * 100);
+      $("val-hero-dark").textContent = Math.round(ui.heroDarkness * 100) + "%";
+      document.querySelectorAll("[data-ratio]").forEach((b) => b.classList.toggle("active", b.dataset.ratio === ui.posterRatio));
+
+      $("inp-store-name").value = catalog.store.name || "";
+      $("inp-store-sub").value = catalog.store.subtitle || "";
+      $("inp-latest-build").value = catalog.latestBuild || 1;
+      $("inp-hero-badge").value = catalog.store.banner.badge || "";
+      $("inp-hero-title").value = catalog.store.banner.title || "";
+      $("inp-hero-sub").value = catalog.store.banner.subtitle || "";
+      $("inp-hero-cta").value = catalog.store.banner.cta || "Play Now";
+      $("inp-hero-img").value = catalog.store.banner.imageUrl || "";
+
+      const heroSel = $("inp-hero-game");
+      heroSel.innerHTML = "";
+      catalog.games.forEach((g) => heroSel.add(new Option(g.title || g.id, g.id)));
+      heroSel.value = catalog.store.banner.gameId || catalog.games[0]?.id || "";
+
+      renderGameEditorList();
+      updateAuthStatus();
+    }
+
+    function renderGameEditorList() {
+      if (selectedIdx >= catalog.games.length) selectedIdx = Math.max(0, catalog.games.length - 1);
+      const chips = $("editor-game-chips");
+      chips.innerHTML = "";
+      catalog.games.forEach((g, idx) => {
+        const b = document.createElement("button");
+        b.className = "game-chip" + (idx === selectedIdx ? " active" : "");
+        b.textContent = g.title || g.id || `Game ${idx + 1}`;
+        b.onclick = () => { selectedIdx = idx; pendingGameFile = null; $("btn-upload-game").disabled = true; renderGameEditorList(); };
+        chips.appendChild(b);
+      });
+      const g = catalog.games[selectedIdx];
+      $("game-editor-card").classList.toggle("hidden", !g);
+      if (!g) return;
+      $("inp-g-id").value = g.id || "";
+      $("inp-g-title").value = g.title || "";
+      $("inp-g-tags").value = (g.tags || []).join(", ");
+      $("inp-g-status").value = g.status || "live";
+      $("inp-g-badge").value = g.badge ?? (g.new ? "new" : "");
+      $("inp-g-orient").value = g.orientation || "auto";
+      $("inp-g-icon").value = g.icon || "";
+      $("inp-g-path").value = g.path || "";
+      $("inp-g-banner").value = g.banner || "";
+    }
+
+    function updateAuthStatus() {
+      const has = !!getToken();
+      $("auth-status").textContent = has ? "GitHub token saved on this device — ready to publish." : "No token saved yet. Add your Fine-Grained PAT to publish live.";
+      $("auth-status").className = "status-note " + (has ? "ok" : "");
+    }
+
+    // GitHub Contents API helper (UTF-8 JSON or raw base64 image)
+    async function githubPutFile(repoPath, base64Content, message) {
+      const token = getToken();
+      if (!token) throw new Error("Add your GitHub token in the GitHub tab first.");
+      const url = `https://api.github.com/repos/${CONFIG.GH_OWNER}/${CONFIG.GH_REPO}/contents/${repoPath}`;
+      const headers = { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "Content-Type": "application/json" };
+
+      let sha;
+      const getRes = await fetch(url, { headers });
+      if (getRes.ok) {
+        const meta = await getRes.json();
+        sha = meta.sha;
+      }
+
+      const body = { message, content: base64Content };
+      if (sha) body.sha = sha;
+
+      const putRes = await fetch(url, { method: "PUT", headers, body: JSON.stringify(body) });
+      if (!putRes.ok) {
+        const err = await putRes.json().catch(() => ({}));
+        throw new Error(err.message || `GitHub HTTP ${putRes.status}`);
+      }
+      return putRes.json();
+    }
+
+    function utf8ToBase64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach((b) => { bin += String.fromCharCode(b); });
+      return btoa(bin);
+    }
+
+    async function publishCatalog() {
+      const btn = $("btn-publish");
+      btn.disabled = true;
+      btn.textContent = "Publishing...";
+      try {
+        const jsonStr = JSON.stringify(catalog, null, 2) + "\n";
+        await githubPutFile(CONFIG.GH_FILE, utf8ToBase64(jsonStr), "Update PIXH store via Admin Studio");
+        showToast("Published live to GitHub & Cloudflare!");
+      } catch (e) {
+        showToast(e.message || "Publish failed");
+        if (!getToken()) document.querySelector('[data-tab="github"]').click();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Publish Live";
+      }
+    }
+
+    function readImageFile(file, onDone) {
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || "");
+        const base64 = dataUrl.includes(",") ? dataUrl.split(",")[1] : "";
+        onDone({ dataUrl, base64, ext: (file.name.split(".").pop() || "png").toLowerCase().replace(/[^a-z0-9]/g, "") || "png" });
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function bindEvents() {
+      $("store-scroll").addEventListener("scroll", handleStoreScroll, { passive: true });
+      window.addEventListener("resize", () => positionGlassSlider(false));
+
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        btn.onclick = () => {
+          document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+          document.querySelectorAll(".tab-pane").forEach((p) => p.classList.remove("active"));
+          btn.classList.add("active");
+          $("pane-" + btn.dataset.tab).classList.add("active");
+        };
+      });
+
+      document.querySelectorAll("[data-orient]").forEach((btn) => {
+        btn.onclick = () => {
+          previewOrient = btn.dataset.orient;
+          document.querySelectorAll("[data-orient]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderPhone();
+          setTimeout(() => { handleStoreScroll(); positionGlassSlider(false); }, 280);
+        };
+      });
+
+      document.querySelectorAll("[data-mode]").forEach((btn) => {
+        btn.onclick = () => {
+          previewMode = btn.dataset.mode;
+          document.querySelectorAll("[data-mode]").forEach((b) => b.classList.toggle("active", b === btn));
+          renderPhone();
+        };
+      });
+
+      document.querySelectorAll("[data-preset]").forEach((btn) => {
+        btn.onclick = () => {
+          catalog.store.theme = btn.dataset.preset;
+          catalog.store.ui.accent = PRESETS[btn.dataset.preset];
+          syncControls();
+          renderPhone();
+        };
+      });
+
+      $("inp-accent").oninput = (e) => { catalog.store.ui.accent = e.target.value; $("val-accent").textContent = e.target.value; renderPhone(); };
+      $("inp-glass-alpha").oninput = (e) => { catalog.store.ui.glassAlpha = Number(e.target.value) / 100; $("val-glass-alpha").textContent = e.target.value + "%"; renderPhone(); };
+      $("inp-glass-blur").oninput = (e) => { catalog.store.ui.glassBlur = Number(e.target.value); $("val-glass-blur").textContent = e.target.value + "px"; renderPhone(); };
+      $("inp-play-alpha").oninput = (e) => { catalog.store.ui.playAlpha = Number(e.target.value); $("val-play-alpha").textContent = e.target.value + "%"; renderPhone(); };
+      $("inp-card-radius").oninput = (e) => { catalog.store.ui.cardRadius = Number(e.target.value); $("val-card-radius").textContent = e.target.value + "px"; renderPhone(); };
+      $("inp-hero-dark").oninput = (e) => { catalog.store.ui.heroDarkness = Number(e.target.value) / 100; $("val-hero-dark").textContent = e.target.value + "%"; renderPhone(); };
+
+      document.querySelectorAll("[data-ratio]").forEach((btn) => {
+        btn.onclick = () => { catalog.store.ui.posterRatio = btn.dataset.ratio; syncControls(); renderPhone(); };
+      });
+
+      $("inp-store-name").oninput = (e) => { catalog.store.name = e.target.value; renderPhone(); };
+      $("inp-store-sub").oninput = (e) => { catalog.store.subtitle = e.target.value; renderPhone(); };
+      $("inp-latest-build").oninput = (e) => { catalog.latestBuild = Math.max(1, Number(e.target.value) || 1); };
+      $("inp-hero-badge").oninput = (e) => { catalog.store.banner.badge = e.target.value; renderPhone(); };
+      $("inp-hero-title").oninput = (e) => { catalog.store.banner.title = e.target.value; renderPhone(); };
+      $("inp-hero-sub").oninput = (e) => { catalog.store.banner.subtitle = e.target.value; renderPhone(); };
+      $("inp-hero-cta").oninput = (e) => { catalog.store.banner.cta = e.target.value; renderPhone(); };
+      $("inp-hero-game").onchange = (e) => { catalog.store.banner.gameId = e.target.value; };
+      $("inp-hero-img").oninput = (e) => { catalog.store.banner.imageUrl = e.target.value.trim(); pendingHeroFile = null; renderPhone(); };
+
+      $("inp-hero-file").onchange = (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        readImageFile(file, (info) => {
+          pendingHeroFile = info;
+          $("btn-upload-hero").disabled = false;
+          $("hero-upload-status").textContent = `Ready to upload: ${file.name}`;
+          renderPhone();
+        });
+      };
+
+      $("btn-upload-hero").onclick = async () => {
+        if (!pendingHeroFile) return;
+        const btn = $("btn-upload-hero");
+        btn.disabled = true;
+        btn.textContent = "Uploading...";
+        try {
+          const relPath = `games/hero-banner.${pendingHeroFile.ext}`;
+          await githubPutFile(`web-library/${relPath}`, pendingHeroFile.base64, "Upload hero banner via Admin Studio");
+          localPreviewMap[relPath] = pendingHeroFile.dataUrl;
+          catalog.store.banner.imageUrl = relPath;
+          $("inp-hero-img").value = relPath;
+          $("hero-upload-status").textContent = `Uploaded to web-library/${relPath}! Click Publish Live to save games.json.`;
+          $("hero-upload-status").className = "status-note ok";
+          pendingHeroFile = null;
+          showToast("Hero banner uploaded to GitHub!");
+        } catch (err) {
+          $("hero-upload-status").textContent = err.message;
+          $("hero-upload-status").className = "status-note err";
+          btn.disabled = false;
+        } finally {
+          btn.textContent = "Upload Hero Banner to GitHub";
+        }
+      };
+
+      // Game fields
+      const curGame = () => catalog.games[selectedIdx];
+      $("inp-g-id").oninput = (e) => { const g = curGame(); if (g) g.id = e.target.value.trim(); };
+      $("inp-g-title").oninput = (e) => { const g = curGame(); if (g) { g.title = e.target.value; renderGameEditorList(); renderPhone(); } };
+      $("inp-g-tags").oninput = (e) => { const g = curGame(); if (g) { g.tags = e.target.value.split(",").map((s) => s.trim()).filter(Boolean); renderPhone(); } };
+      $("inp-g-status").onchange = (e) => { const g = curGame(); if (g) { g.status = e.target.value; renderPhone(); } };
+      $("inp-g-badge").onchange = (e) => { const g = curGame(); if (g) { g.badge = e.target.value; g.new = e.target.value === "new"; renderPhone(); } };
+      $("inp-g-orient").onchange = (e) => { const g = curGame(); if (g) g.orientation = e.target.value; };
+      $("inp-g-icon").oninput = (e) => { const g = curGame(); if (g) { g.icon = e.target.value; renderPhone(); } };
+      $("inp-g-path").oninput = (e) => { const g = curGame(); if (g) g.path = e.target.value.trim(); };
+      $("inp-g-banner").oninput = (e) => { const g = curGame(); if (g) { g.banner = e.target.value.trim(); renderPhone(); } };
+
+      $("inp-g-file").onchange = (e) => {
+        const file = e.target.files?.[0];
+        const g = curGame();
+        if (!file || !g) return;
+        readImageFile(file, (info) => {
+          pendingGameFile = info;
+          const relPath = `games/${g.id || "game"}/banner.${info.ext}`;
+          localPreviewMap[relPath] = info.dataUrl;
+          g.banner = relPath;
+          $("inp-g-banner").value = relPath;
+          $("btn-upload-game").disabled = false;
+          $("game-upload-status").textContent = `Previewing ${file.name} — click Upload Poster to commit to GitHub.`;
+          renderPhone();
+        });
+      };
+
+      $("btn-upload-game").onclick = async () => {
+        const g = curGame();
+        if (!pendingGameFile || !g) return;
+        const btn = $("btn-upload-game");
+        btn.disabled = true;
+        btn.textContent = "Uploading...";
+        try {
+          const safeId = (g.id || "game").replace(/[^a-z0-9-_]/gi, "-");
+          const relPath = `games/${safeId}/banner.${pendingGameFile.ext}`;
+          await githubPutFile(`web-library/${relPath}`, pendingGameFile.base64, `Upload banner for ${g.title || safeId}`);
+          localPreviewMap[relPath] = pendingGameFile.dataUrl;
+          g.banner = relPath;
+          $("inp-g-banner").value = relPath;
+          $("game-upload-status").textContent = `Uploaded to web-library/${relPath}! Click Publish Live to save games.json.`;
+          $("game-upload-status").className = "status-note ok";
+          pendingGameFile = null;
+          showToast("Game poster uploaded to GitHub!");
+        } catch (err) {
+          $("game-upload-status").textContent = err.message;
+          $("game-upload-status").className = "status-note err";
+          btn.disabled = false;
+        } finally {
+          btn.textContent = "Upload Poster to GitHub";
+        }
+      };
+
+      $("btn-add-game").onclick = () => {
+        const n = catalog.games.length + 1;
+        catalog.games.push({
+          id: `new-game-${n}`, title: `New Game ${n}`, icon: "🎮", path: "", orientation: "auto",
+          status: "soon", badge: "upcoming", new: false, tags: ["Arcade", "2D"], banner: ""
+        });
+        selectedIdx = catalog.games.length - 1;
+        syncControls();
+        renderPhone();
+      };
+
+      $("btn-del-game").onclick = () => {
+        if (catalog.games.length <= 1) { showToast("Keep at least 1 game"); return; }
+        catalog.games.splice(selectedIdx, 1);
+        selectedIdx = Math.max(0, selectedIdx - 1);
+        syncControls();
+        renderPhone();
+      };
+
+      $("btn-move-up").onclick = () => {
+        if (selectedIdx <= 0) return;
+        const [item] = catalog.games.splice(selectedIdx, 1);
+        catalog.games.splice(selectedIdx - 1, 0, item);
+        selectedIdx--;
+        syncControls();
+        renderPhone();
+      };
+
+      $("btn-move-down").onclick = () => {
+        if (selectedIdx >= catalog.games.length - 1) return;
+        const [item] = catalog.games.splice(selectedIdx, 1);
+        catalog.games.splice(selectedIdx + 1, 0, item);
+        selectedIdx++;
+        syncControls();
+        renderPhone();
+      };
+
+      $("btn-save-token").onclick = () => {
+        const val = $("inp-gh-token").value.trim();
+        if (!val) return;
+        setToken(val);
+        $("inp-gh-token").value = "";
+        updateAuthStatus();
+        showToast("GitHub token saved on this device");
+      };
+
+      $("btn-clear-token").onclick = () => {
+        setToken("");
+        updateAuthStatus();
+        showToast("Token cleared");
+      };
+
+      $("btn-reload").onclick = loadLiveCatalog;
+      $("btn-publish").onclick = publishCatalog;
+    }
+
+    bindEvents();
+    loadLiveCatalog();
+  </script>
+</body>
+</html>
