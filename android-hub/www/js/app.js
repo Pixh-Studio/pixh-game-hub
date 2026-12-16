@@ -169,19 +169,18 @@ list.forEach((game) => {
     const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
     card.innerHTML = `
-      <div class="card-poster">
-        ${posterHtml}
-        ${game.new && isLive ? '<span class="badge-new">NEW</span>' : ""}
-      </div>
-      <div class="card-body">
-        <h4>${esc(game.title)}</h4>
-        <p>${esc(game.desc || "")}</p>
-        <div class="tags">${tagsHtml}</div>
-        <button type="button" class="card-play-btn${isLive ? "" : " soon-btn"}"${isLive ? "" : " disabled"}>
-          ${isLive ? "▶ Play" : "Coming Soon"}
-        </button>
-      </div>
-    `;
+  <div class="card-poster">
+    ${posterHtml}
+    ${game.new && isLive ? '<span class="badge-new">NEW</span>' : ""}
+  </div>
+  <div class="card-body">
+    <h4>${esc(game.title)}</h4>
+    <div class="tags">${tagsHtml}</div>
+    <button type="button" class="card-play-btn${isLive ? "" : " soon-btn"}"${isLive ? "" : " disabled"}>
+      ${isLive ? "▶ Play" : "Coming Soon"}
+    </button>
+  </div>
+`;
     card.onclick = () => {
       if (!isLive) return;
       vibrate(14);
