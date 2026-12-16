@@ -94,6 +94,8 @@ jobs:
 
       - name: Auto-Trigger In-App Update Notification
         run: |
+          git checkout -- android-hub/
+          git pull --rebase origin main
           node -e '
             const fs = require("fs");
             const p = "web-library/games.json";
