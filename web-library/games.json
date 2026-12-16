@@ -8,7 +8,7 @@
       "badge": "Winter Special ☃️",
       "title": "Aura Farm",
       "subtitle": "Rizz...!!💥",
-      "imageUrl": "",
+      "imageUrl": "games/aura-farm/banner.png",
       "gameId": "aura-farm"
     }
   },
@@ -27,7 +27,7 @@
         "2D",
         "Featured"
       ],
-      "banner": ""
+      "banner": "games/aura-farm/banner.png"
     },
     {
       "id": "the-gen-z-penguin",
@@ -42,7 +42,8 @@
         "Runner",
         "2D",
         "Featured"
-      ]
+      ],
+      "banner": "games/the-gen-z-penguin/banner.png"
     },
     {
       "id": "next-game",
