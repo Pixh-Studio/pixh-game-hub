@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="dark" data-theme="pixh-dark">
+<html lang="en" data-mode="dark" data-theme="emerald-neon">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -9,15 +9,18 @@
 <body>
   <div class="ambient-bg" aria-hidden="true"></div>
 
-  <header class="topbar glass">
-    <div class="brand">
-      <img src="icon.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
-      <div class="brand-icon brand-fallback" style="display:none;">PX</div>
-      <div>
-        <h1 id="store-title">PIXH GAME STORE</h1>
-        <span class="brand-sub">Lets Enjoy.. 👻😉</span>
+  <header id="store-topbar" class="topbar glass">
+    <img src="icon.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
+    <div class="brand-icon brand-fallback" style="display:none;">PX</div>
+
+    <div class="topbar-middle">
+      <div class="brand-titles">
+        <h1 id="store-title">PIXH GAMES STORE</h1>
+        <span id="store-subtitle" class="brand-sub">Lets Enjoy.. 👻😉</span>
       </div>
+      <div id="topbar-dock-slot" class="topbar-dock-slot"></div>
     </div>
+
     <div class="top-actions">
       <button id="search-toggle" class="icon-btn glass-chip" aria-label="Search">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -40,15 +43,21 @@
 
   <main class="container">
     <section id="hero-banner" class="hero glass hidden">
-      <div class="hero-content">
+      <div class="hero-content hero-glass-plaque">
         <span id="hero-badge" class="hero-badge">FEATURED</span>
         <h2 id="hero-title"></h2>
         <p id="hero-sub"></p>
-        <button id="hero-play" class="primary-btn">Play Now</button>
       </div>
+      <button id="hero-play" class="primary-btn hero-cta">Play Now</button>
     </section>
 
-    <nav id="filter-bar" class="filter-bar" aria-label="Game filters"></nav>
+    <div id="hero-filter-host" class="filter-host">
+      <div id="filter-track-shell" class="filter-track-shell">
+        <nav id="filter-bar" class="filter-bar" aria-label="Game filters">
+          <div id="glass-pill-slider" class="glass-pill-slider" aria-hidden="true"></div>
+        </nav>
+      </div>
+    </div>
 
     <div class="section-head">
       <h3 id="grid-heading">All Games</h3>
@@ -132,8 +141,9 @@
           <label>Store Settings & APK Update Trigger</label>
           <div class="row-2">
             <select id="adm-theme">
-              <option value="glacier-winter">Glacier Cyan</option>
               <option value="emerald-neon">Emerald Neon</option>
+              <option value="glacier-winter">Glacier Cyan</option>
+              <option value="pixh-dark">PIXH Lime</option>
               <option value="festive-gold">Festive Gold</option>
             </select>
             <input id="adm-latest-build" type="number" min="1" placeholder="Latest Build #" />
