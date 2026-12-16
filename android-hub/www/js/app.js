@@ -1,9 +1,6 @@
 window.PIXH_CONFIG = {
   LIBRARY_URL: "https://pixh-game-hub.pixhstudio.workers.dev",
-  APP_BUILD: 4,
-  GH_OWNER: "Pixh-Studio",
-  GH_REPO: "pixh-game-hub",
-  GH_FILE: "web-library/games.json"
+  APP_BUILD: 4
 };
 
 const Plugins = window.Capacitor?.Plugins || {};
@@ -31,6 +28,15 @@ function vibrate(ms = 12) {
   if (localStorage.getItem("pixh_haptics") !== "off" && navigator.vibrate) navigator.vibrate(ms);
 }
 
+function contrastInk(hex) {
+  const clean = String(hex || "").replace("#", "");
+  if (clean.length !== 6) return "#06131f";
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56 ? "#06131f" : "#ffffff";
+}
+
 // Auto-follows phone system theme by default; user can override with Dark or Light
 function applyMode(pref) {
   const choice = pref === "dark" || pref === "light" ? pref : "auto";
@@ -45,6 +51,22 @@ function applyMode(pref) {
 systemLightQuery.addEventListener("change", () => {
   if ((localStorage.getItem("pixh_mode") || "auto") === "auto") applyMode("auto");
 });
+
+// Apply live visual tweaks published from PIXH Admin Studio (no APK rebuild needed)
+function applyLiveUi(ui) {
+  if (!ui) return;
+  const r = document.documentElement.style;
+  if (ui.accent) {
+    r.setProperty("--accent", ui.accent);
+    r.setProperty("--accent-text", contrastInk(ui.accent));
+  }
+  if (ui.glassAlpha != null) r.setProperty("--glass-alpha", String(ui.glassAlpha));
+  if (ui.glassBlur != null) r.setProperty("--glass-blur", `${ui.glassBlur}px`);
+  if (ui.playAlpha != null) r.setProperty("--play-alpha", `${ui.playAlpha}%`);
+  if (ui.cardRadius != null) r.setProperty("--card-radius", `${ui.cardRadius}px`);
+  if (ui.posterRatio) r.setProperty("--poster-ratio", ui.posterRatio);
+  if (ui.heroDarkness != null) r.setProperty("--hero-darkness", String(ui.heroDarkness));
+}
 
 // Keep the sliding glass indicator synced with the active tag chip
 function positionGlassSlider(animate = true) {
@@ -99,6 +121,7 @@ function applyCatalog(data) {
     el("store-subtitle").textContent = data.store.subtitle;
   }
   document.documentElement.dataset.theme = data.store?.theme || "emerald-neon";
+  applyLiveUi(data.store?.ui);
   checkAutoUpdate();
   renderHero();
   renderFilters();
@@ -154,8 +177,11 @@ function renderHero() {
   el("hero-play").textContent = b.cta || "Play Now";
 
   const imgUrl = resolveMediaUrl(b.imageUrl);
+  const darkness = Number(storeData.store?.ui?.heroDarkness ?? 0.32);
   if (imgUrl) {
-    hero.style.backgroundImage = `linear-gradient(135deg, rgba(9,12,22,0.24), rgba(9,12,22,0.42)), url("${imgUrl}")`;
+    const topAlpha = Math.min(0.85, darkness + 0.1).toFixed(2);
+    const botAlpha = Math.min(0.9, darkness + 0.2).toFixed(2);
+    hero.style.backgroundImage = `linear-gradient(135deg, rgba(9,12,22,${topAlpha}), rgba(9,12,22,${botAlpha})), url("${imgUrl}")`;
     hero.style.color = "#f8fafc";
   } else {
     hero.style.backgroundImage = "";
@@ -347,8 +373,6 @@ Plugins.App?.addListener("backButton", () => {
         el("back-toast").classList.add("hidden");
       }, 2000);
     }
-  } else if (!el("admin-modal").classList.contains("hidden")) {
-    el("admin-modal").classList.add("hidden");
   } else if (!el("settings-modal").classList.contains("hidden")) {
     el("settings-modal").classList.add("hidden");
   } else {
