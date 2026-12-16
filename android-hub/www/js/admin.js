@@ -71,7 +71,8 @@
     g.tags = el("adm-g-tags").value.split(",").map((t) => t.trim()).filter(Boolean);
     g.status = el("adm-g-status").value;
     g.orientation = el("adm-g-orient").value;
-    g.new = el("adm-g-new").checked;
+    g.badge = el("adm-g-badge").value;
+    g.new = g.badge === "new";
   }
 
   el("adm-game-select").onchange = (e) => {
