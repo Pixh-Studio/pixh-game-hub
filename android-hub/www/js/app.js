@@ -12,6 +12,7 @@ let storeData = null;
 let lastCatalogHash = "";
 let activeTag = "All";
 let searchQuery = "";
+let isTagsDocked = false;
 let backPressCount = 0;
 let backTimer = null;
 let edgeTimer = null;
@@ -45,12 +46,59 @@ systemLightQuery.addEventListener("change", () => {
   if ((localStorage.getItem("pixh_mode") || "auto") === "auto") applyMode("auto");
 });
 
+// Keep the sliding glass indicator synced with the active tag chip
+function positionGlassSlider(animate = true) {
+  const slider = el("glass-pill-slider");
+  const track = el("filter-bar");
+  const activeBtn = track?.querySelector(".chip.active");
+  if (!slider || !activeBtn) return;
+
+  if (!animate) slider.style.transition = "none";
+  slider.style.width = `${activeBtn.offsetWidth}px`;
+  slider.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  if (!animate) {
+    slider.getBoundingClientRect();
+    slider.style.transition = "";
+  }
+}
+
+// Scroll-docking topbar with 28px hysteresis dead-zone (zero bounce/oscillation)
+function handleStoreScroll() {
+  const hero = el("hero-banner");
+  const topbar = el("store-topbar");
+  const shell = el("filter-track-shell");
+  const dockSlot = el("topbar-dock-slot");
+  const heroHost = el("hero-filter-host");
+  if (!topbar || !shell || !dockSlot || !heroHost) return;
+
+  const heroH = hero && !hero.classList.contains("hidden") ? hero.offsetHeight : 0;
+  const dockAt = Math.max(96, heroH + 18);
+  const undockAt = Math.max(60, dockAt - 28);
+  const y = window.scrollY || document.documentElement.scrollTop || 0;
+
+  let nextDocked = isTagsDocked;
+  if (!isTagsDocked && y >= dockAt) nextDocked = true;
+  else if (isTagsDocked && y <= undockAt) nextDocked = false;
+
+  if (nextDocked !== isTagsDocked) {
+    isTagsDocked = nextDocked;
+    const prevScrollLeft = shell.scrollLeft;
+    topbar.classList.toggle("is-scrolled", nextDocked);
+    (nextDocked ? dockSlot : heroHost).appendChild(shell);
+    shell.scrollLeft = prevScrollLeft;
+    requestAnimationFrame(() => positionGlassSlider(false));
+  }
+}
+
 function applyCatalog(data) {
   storeData = data;
   window.PIXH_DATA = data;
   localStorage.setItem("pixh_cached_catalog", JSON.stringify(data));
-  el("store-title").textContent = data.store?.name || "PIXH GAME STORE";
-  document.documentElement.dataset.theme = data.store?.theme || "pixh-dark";
+  el("store-title").textContent = data.store?.name || "PIXH GAMES STORE";
+  if (el("store-subtitle") && data.store?.subtitle) {
+    el("store-subtitle").textContent = data.store.subtitle;
+  }
+  document.documentElement.dataset.theme = data.store?.theme || "emerald-neon";
   checkAutoUpdate();
   renderHero();
   renderFilters();
@@ -103,10 +151,11 @@ function renderHero() {
   el("hero-badge").textContent = b.badge || "FEATURED";
   el("hero-title").textContent = b.title;
   el("hero-sub").textContent = b.subtitle || "";
+  el("hero-play").textContent = b.cta || "Play Now";
 
   const imgUrl = resolveMediaUrl(b.imageUrl);
   if (imgUrl) {
-    hero.style.backgroundImage = `linear-gradient(rgba(9,12,22,0.48), rgba(9,12,22,0.78)), url("${imgUrl}")`;
+    hero.style.backgroundImage = `linear-gradient(135deg, rgba(9,12,22,0.24), rgba(9,12,22,0.42)), url("${imgUrl}")`;
     hero.style.color = "#f8fafc";
   } else {
     hero.style.backgroundImage = "";
@@ -125,20 +174,30 @@ function renderFilters() {
   if (!tagSet.has(activeTag)) activeTag = "All";
 
   const bar = el("filter-bar");
-  bar.innerHTML = "";
+  const slider = el("glass-pill-slider");
+  bar.querySelectorAll(".chip").forEach((n) => n.remove());
+
   tagSet.forEach((tag) => {
     const btn = document.createElement("button");
     btn.className = `chip${tag === activeTag ? " active" : ""}`;
     btn.textContent = tag;
     btn.onclick = () => {
+      if (activeTag === tag) return;
       vibrate(8);
       activeTag = tag;
       el("grid-heading").textContent = tag === "All" ? "All Games" : `${tag} Games`;
-      renderFilters();
+      bar.querySelectorAll(".chip").forEach((c) => {
+        c.classList.toggle("active", c.textContent === activeTag);
+      });
+      positionGlassSlider(true);
+      btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
       renderGames();
     };
     bar.appendChild(btn);
   });
+
+  if (slider && !slider.parentElement) bar.prepend(slider);
+  requestAnimationFrame(() => positionGlassSlider(false));
 }
 
 function renderGames() {
@@ -154,7 +213,7 @@ function renderGames() {
   el("game-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
   el("empty-state").classList.toggle("hidden", list.length > 0);
 
-list.forEach((game) => {
+  list.forEach((game) => {
     const isLive = game.status === "live" && !!game.path;
     const card = document.createElement("article");
     card.className = `card glass${isLive ? "" : " soon"}`;
@@ -169,18 +228,18 @@ list.forEach((game) => {
     const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
     card.innerHTML = `
-  <div class="card-poster">
-    ${posterHtml}
-    ${game.new && isLive ? '<span class="badge-new">NEW</span>' : ""}
-  </div>
-  <div class="card-body">
-    <h4>${esc(game.title)}</h4>
-    <div class="tags">${tagsHtml}</div>
-    <button type="button" class="card-play-btn${isLive ? "" : " soon-btn"}"${isLive ? "" : " disabled"}>
-      ${isLive ? "▶ Play" : "Coming Soon"}
-    </button>
-  </div>
-`;
+      <div class="card-poster">
+        ${posterHtml}
+        ${game.new ? '<span class="badge-new">NEW</span>' : ""}
+      </div>
+      <div class="card-body">
+        <h4>${esc(game.title)}</h4>
+        <div class="tags">${tagsHtml}</div>
+        <button type="button" class="card-play-btn${isLive ? "" : " soon-btn"}"${isLive ? "" : " disabled"}>
+          ${isLive ? "▶ Play" : "Coming Soon"}
+        </button>
+      </div>
+    `;
     card.onclick = () => {
       if (!isLive) return;
       vibrate(14);
@@ -208,8 +267,8 @@ async function closeGame() {
   el("back-toast").classList.add("hidden");
   resetEdgeExit();
   try {
-    await Plugins.StatusBar?.show();
-    await Plugins.ScreenOrientation?.lock({ orientation: "portrait" });
+    await Plugins.StatusBar?.hide();
+    await Plugins.ScreenOrientation?.unlock();
   } catch {}
 }
 
@@ -250,6 +309,18 @@ el("dismiss-update").onclick = () => {
   el("update-popup").classList.add("hidden");
 };
 
+window.addEventListener("scroll", handleStoreScroll, { passive: true });
+window.addEventListener("resize", () => {
+  handleStoreScroll();
+  positionGlassSlider(false);
+});
+window.addEventListener("orientationchange", () => {
+  setTimeout(() => {
+    handleStoreScroll();
+    positionGlassSlider(false);
+  }, 220);
+});
+
 Plugins.App?.addListener("backButton", () => {
   if (!el("player").classList.contains("hidden")) {
     backPressCount++;
@@ -287,5 +358,7 @@ setInterval(() => {
 window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
 
+// Keep immersive fullscreen on app launch
+Plugins.StatusBar?.hide?.().catch?.(() => {});
 applyMode(localStorage.getItem("pixh_mode") || "auto");
 loadCatalog(true);
