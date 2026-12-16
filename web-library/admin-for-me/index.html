@@ -139,8 +139,12 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transform-origin: center center;
       flex-shrink: 0;
+      position: relative;
+    }
+    .phone-frame.is-scaled {
+      max-width: none !important;
+      transform-origin: center center;
     }
 
     .rotate-banner {
@@ -210,11 +214,11 @@
         height: 100%;
         min-height: 0;
         overflow: hidden;
-        padding: 6px max(10px, env(safe-area-inset-right)) 6px 10px;
-        justify-content: center;
-        gap: 4px;
+        padding: 6px max(10px, env(safe-area-inset-right)) 8px 10px;
+        justify-content: flex-start;
+        gap: 6px;
       }
-      .stage-meta { font-size: 10.5px; }
+      .stage-meta { font-size: 10.5px; flex-shrink: 0; }
     }
 
     /* Left Editor Panel */
@@ -1501,7 +1505,8 @@
       const isNarrow = window.innerWidth < 760 && previewOrient === "landscape";
 
       if (!isMobileLand && !isNarrow) {
-        box.style.transform = "";
+        frame.classList.remove("is-scaled");
+        frame.style.transform = "";
         box.style.width = "";
         box.style.height = "";
         return;
@@ -1509,11 +1514,12 @@
 
       const rawW = previewOrient === "landscape" ? 700 : 390;
       const rawH = previewOrient === "landscape" ? 375 : 750;
-      const availW = Math.max(220, stage.clientWidth - 20);
-      const availH = isMobileLand ? Math.max(200, stage.clientHeight - 30) : Math.max(260, window.innerHeight * 0.56);
+      const availW = Math.max(180, stage.clientWidth - 20);
+      const availH = isMobileLand ? Math.max(180, stage.clientHeight - 38) : Math.max(220, window.innerHeight * 0.54);
       const scale = Math.min(1, availW / rawW, availH / rawH);
 
-      box.style.transform = `scale(${scale.toFixed(3)})`;
+      frame.classList.add("is-scaled");
+      frame.style.transform = `scale(${scale.toFixed(3)})`;
       box.style.width = Math.round(rawW * scale) + "px";
       box.style.height = Math.round(rawH * scale) + "px";
     }
