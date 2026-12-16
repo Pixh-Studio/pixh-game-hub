@@ -1,0 +1,9 @@
+{
+  "name": "PIXH Admin Studio",
+  "short_name": "PIXH Admin",
+  "start_url": "/admin-for-me/",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020"
+}
