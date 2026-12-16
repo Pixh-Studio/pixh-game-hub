@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /admin-for-me/
+
+Sitemap: https://pixh-game-hub.pixhstudio.workers.dev/sitemap.xml
