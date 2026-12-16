@@ -44,6 +44,45 @@ jobs:
           sed -i "s/versionCode [0-9]\+/versionCode ${{ github.run_number }}/g" android/app/build.gradle
           sed -i "s/versionName \".*\"/versionName \"1.0.${{ github.run_number }}\"/g" android/app/build.gradle
 
+      - name: Enable Automatic Immersive Fullscreen
+        working-directory: android-hub
+        run: |
+          mkdir -p android/app/src/main/java/com/pixhstudio/gamehub
+          cat << 'EOF' > android/app/src/main/java/com/pixhstudio/gamehub/MainActivity.java
+          package com.pixhstudio.gamehub;
+
+          import android.os.Bundle;
+          import androidx.core.view.WindowCompat;
+          import androidx.core.view.WindowInsetsCompat;
+          import androidx.core.view.WindowInsetsControllerCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+            @Override
+            protected void onCreate(Bundle savedInstanceState) {
+              super.onCreate(savedInstanceState);
+              enableImmersiveFullscreen();
+            }
+
+            @Override
+            public void onWindowFocusChanged(boolean hasFocus) {
+              super.onWindowFocusChanged(hasFocus);
+              if (hasFocus) enableImmersiveFullscreen();
+            }
+
+            private void enableImmersiveFullscreen() {
+              WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+              WindowInsetsControllerCompat controller =
+                  WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+              if (controller != null) {
+                controller.setSystemBarsBehavior(
+                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                controller.hide(WindowInsetsCompat.Type.systemBars());
+              }
+            }
+          }
+          EOF
+
       - name: Use Google Maven Mirror
         run: |
           mkdir -p ~/.gradle
