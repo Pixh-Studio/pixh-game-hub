@@ -137,10 +137,16 @@ body {
   border-radius: 22px;
   padding: 20px;
   margin-bottom: 16px;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
   background-size: cover;
   background-position: center;
   position: relative;
   overflow: hidden;
+}
+.hero[style*="background-image"] p {
+  color: rgba(248, 250, 252, 0.9);
 }
 .hero-badge {
   display: inline-block;
@@ -223,7 +229,6 @@ body {
   position: relative;
   width: 100%;
   aspect-ratio: 16 / 9;
-  max-height: 92px;
   background: linear-gradient(135deg, var(--orb-1), var(--orb-2));
   display: grid;
   place-items: center;
