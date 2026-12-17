@@ -14,6 +14,7 @@ let backPressCount = 0;
 let backTimer = null;
 let edgeTimer = null;
 let splashTimer = null;
+let pendingDeepLinkGameId = "";
 
 const el = (id) => document.getElementById(id);
 const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
@@ -141,6 +142,15 @@ function handleStoreScroll() {
   }
 }
 
+function tryOpenPendingGame() {
+  if (!pendingDeepLinkGameId || !storeData?.games) return;
+  const target = storeData.games.find((g) => g.id === pendingDeepLinkGameId && g.status === "live" && g.path);
+  if (target) {
+    pendingDeepLinkGameId = "";
+    openGame(target);
+  }
+}
+
 function applyCatalog(data) {
   storeData = data;
   window.PIXH_DATA = data;
@@ -155,6 +165,7 @@ function applyCatalog(data) {
   renderHero();
   renderFilters();
   renderGames();
+  tryOpenPendingGame();
 }
 
 async function loadCatalog(force = false) {
@@ -426,6 +437,46 @@ setInterval(() => {
   }
 }, 45000);
 
+async function initPushNotifications() {
+  const Push = Plugins.PushNotifications;
+  const FCM = Plugins.FCM;
+  if (!Push) return;
+
+  try {
+    await Push.createChannel?.({
+      id: "pixh_default",
+      name: "PIXH Game Updates",
+      description: "New games, events & studio drops",
+      importance: 5,
+      visibility: 1,
+      sound: "default",
+      vibration: true
+    });
+
+    let perm = await Push.checkPermissions();
+    if (perm.receive === "prompt") {
+      perm = await Push.requestPermissions();
+    }
+    if (perm.receive !== "granted") return;
+
+    await Push.addListener("registration", async () => {
+      try {
+        await FCM?.subscribeTo({ topic: "pixh_all" });
+      } catch {}
+    });
+
+    await Push.addListener("pushNotificationActionPerformed", (action) => {
+      const gameId = action?.notification?.data?.gameId;
+      if (gameId) {
+        pendingDeepLinkGameId = String(gameId);
+        tryOpenPendingGame();
+      }
+    });
+
+    await Push.register();
+  } catch {}
+}
+
 window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
 
@@ -433,3 +484,4 @@ window.reloadPixhStore = loadCatalog;
 Plugins.StatusBar?.hide?.().catch?.(() => {});
 applyMode(localStorage.getItem("pixh_mode") || "auto");
 loadCatalog(true);
+initPushNotifications();
