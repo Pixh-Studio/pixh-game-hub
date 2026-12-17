@@ -13,6 +13,7 @@ let isTagsDocked = false;
 let backPressCount = 0;
 let backTimer = null;
 let edgeTimer = null;
+let splashTimer = null;
 
 const el = (id) => document.getElementById(id);
 const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
@@ -37,12 +38,34 @@ function contrastInk(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56 ? "#06131f" : "#ffffff";
 }
 
+function showGameSplash(durationMs = 2500) {
+  const splash = el("game-splash");
+  if (!splash) return;
+  clearTimeout(splashTimer);
+  splash.classList.remove("hidden");
+  requestAnimationFrame(() => splash.classList.add("visible"));
+
+  splashTimer = setTimeout(() => {
+    splash.classList.remove("visible");
+    splashTimer = setTimeout(() => splash.classList.add("hidden"), 280);
+  }, durationMs);
+}
+
+function hideGameSplashImmediate() {
+  const splash = el("game-splash");
+  if (!splash) return;
+  clearTimeout(splashTimer);
+  splash.classList.remove("visible");
+  splash.classList.add("hidden");
+}
+
 // Auto-follows phone system theme by default; user can override with Dark or Light
 function applyMode(pref) {
   const choice = pref === "dark" || pref === "light" ? pref : "auto";
   localStorage.setItem("pixh_mode", choice);
   const resolved = choice === "auto" ? (systemLightQuery.matches ? "light" : "dark") : choice;
   document.documentElement.dataset.mode = resolved;
+  document.documentElement.dataset.theme = resolved;
   el("mode-auto").classList.toggle("active", choice === "auto");
   el("mode-dark").classList.toggle("active", choice === "dark");
   el("mode-light").classList.toggle("active", choice === "light");
@@ -287,6 +310,7 @@ function renderGames() {
 }
 
 async function openGame(game) {
+  showGameSplash(2500);
   el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}`;
   el("player").classList.remove("hidden");
   resetEdgeExit();
@@ -299,6 +323,7 @@ async function openGame(game) {
 }
 
 async function closeGame() {
+  hideGameSplashImmediate();
   el("player").classList.add("hidden");
   el("game-frame").src = "about:blank";
   el("back-toast").classList.add("hidden");
