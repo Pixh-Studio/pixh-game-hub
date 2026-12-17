@@ -697,7 +697,7 @@ body {
 .inline-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text) !important; }
 .inline-check input { width: auto; }
 
-/* 2.5s Animated PIXH Studio Game Splash */
+/* 3.5s Animated PIXH Studio Game Splash */
 .game-splash {
   --splash-sheen: rgba(255, 255, 255, 0.72);
   position: fixed;
@@ -730,7 +730,7 @@ body {
 }
 
 .game-splash.playing .game-splash-logo {
-  animation: pixhSettle 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: pixhSettle 3.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .spl-letter {
@@ -740,11 +740,11 @@ body {
   transform-origin: center;
 }
 
-.game-splash.playing .spl-p     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards; }
-.game-splash.playing .spl-i     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.17s forwards; }
-.game-splash.playing .spl-x     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.26s forwards; }
-.game-splash.playing .spl-x-bit { animation: pixhBitSnap  0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards; }
-.game-splash.playing .spl-h     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards; }
+.game-splash.playing .spl-p     { animation: pixhLetterIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.12s forwards; }
+.game-splash.playing .spl-i     { animation: pixhLetterIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.26s forwards; }
+.game-splash.playing .spl-x     { animation: pixhLetterIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.40s forwards; }
+.game-splash.playing .spl-x-bit { animation: pixhBitSnap  0.60s cubic-bezier(0.22, 1, 0.36, 1) 0.54s forwards; }
+.game-splash.playing .spl-h     { animation: pixhLetterIn 0.68s cubic-bezier(0.22, 1, 0.36, 1) 0.64s forwards; }
 
 .spl-sheen {
   opacity: 0;
@@ -752,7 +752,7 @@ body {
 }
 
 .game-splash.playing .spl-sheen {
-  animation: pixhSheenSweep 0.72s cubic-bezier(0.4, 0, 0.2, 1) 0.92s forwards;
+  animation: pixhSheenSweep 0.95s cubic-bezier(0.4, 0, 0.2, 1) 1.40s forwards;
 }
 
 @keyframes pixhLetterIn {
