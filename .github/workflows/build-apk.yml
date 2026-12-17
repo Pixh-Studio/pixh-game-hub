@@ -34,6 +34,9 @@ jobs:
         run: |
           npm install
           if [ ! -d "android" ]; then npx cap add android; fi
+          if [ -f "google-services.json" ]; then
+            cp google-services.json android/app/google-services.json
+          fi
           if [ -f "assets/icon.png" ]; then
             npx -y @capacitor/assets generate --android
           elif [ -f "assets/PIXH Studio Gradient Gaming Logo.png" ]; then
