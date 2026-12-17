@@ -697,11 +697,12 @@ body {
 .inline-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text) !important; }
 .inline-check input { width: auto; }
 
-/* 2.5s PIXH Studio Game Splash */
+/* 2.5s Animated PIXH Studio Game Splash */
 .game-splash {
+  --splash-sheen: rgba(255, 255, 255, 0.72);
   position: fixed;
   inset: 0;
-  z-index: 9999;
+  z-index: 99999 !important;
   display: grid;
   place-items: center;
   background: #ffffff;
@@ -711,11 +712,8 @@ body {
   transition: opacity 0.28s ease;
 }
 
-/* Dark theme: plain black background + pure white PIXH text */
-body.dark .game-splash,
-body.theme-dark .game-splash,
-:root[data-theme="dark"] .game-splash,
-body[data-theme="dark"] .game-splash {
+:root[data-mode="dark"] .game-splash {
+  --splash-sheen: rgba(0, 0, 0, 0.34);
   background: #000000;
   color: #ffffff;
 }
@@ -726,14 +724,57 @@ body[data-theme="dark"] .game-splash {
 }
 
 .game-splash-logo {
-  width: min(52vw, 220px);
+  width: min(56vw, 240px);
   height: auto;
-  transform: scale(0.92);
-  opacity: 0;
-  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+  overflow: visible;
 }
 
-.game-splash.visible .game-splash-logo {
-  transform: scale(1);
-  opacity: 1;
+.game-splash.playing .game-splash-logo {
+  animation: pixhSettle 2.5s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.spl-letter {
+  opacity: 0;
+  transform: translateY(18px) scale(0.9);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.game-splash.playing .spl-p     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.08s forwards; }
+.game-splash.playing .spl-i     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.17s forwards; }
+.game-splash.playing .spl-x     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.26s forwards; }
+.game-splash.playing .spl-x-bit { animation: pixhBitSnap  0.46s cubic-bezier(0.22, 1, 0.36, 1) 0.36s forwards; }
+.game-splash.playing .spl-h     { animation: pixhLetterIn 0.52s cubic-bezier(0.22, 1, 0.36, 1) 0.42s forwards; }
+
+.spl-sheen {
+  opacity: 0;
+  transform: translateX(0) skewX(-22deg);
+}
+
+.game-splash.playing .spl-sheen {
+  animation: pixhSheenSweep 0.72s cubic-bezier(0.4, 0, 0.2, 1) 0.92s forwards;
+}
+
+@keyframes pixhLetterIn {
+  0%   { opacity: 0; transform: translateY(20px) scale(0.88); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes pixhBitSnap {
+  0%   { opacity: 0; transform: translate(14px, -14px) scale(0.82); }
+  100% { opacity: 1; transform: translate(0, 0) scale(1); }
+}
+
+@keyframes pixhSheenSweep {
+  0%   { opacity: 0; transform: translateX(0) skewX(-22deg); }
+  18%  { opacity: 1; }
+  82%  { opacity: 1; }
+  100% { opacity: 0; transform: translateX(460px) skewX(-22deg); }
+}
+
+@keyframes pixhSettle {
+  0%   { transform: scale(0.98); }
+  58%  { transform: scale(1.03); }
+  76%  { transform: scale(1); }
+  100% { transform: scale(1); }
 }
