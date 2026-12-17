@@ -696,3 +696,44 @@ body {
 .row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .inline-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text) !important; }
 .inline-check input { width: auto; }
+
+/* 2.5s PIXH Studio Game Splash */
+.game-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  color: #000000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease;
+}
+
+/* Dark theme: plain black background + pure white PIXH text */
+body.dark .game-splash,
+body.theme-dark .game-splash,
+:root[data-theme="dark"] .game-splash,
+body[data-theme="dark"] .game-splash {
+  background: #000000;
+  color: #ffffff;
+}
+
+.game-splash.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.game-splash-logo {
+  width: min(52vw, 220px);
+  height: auto;
+  transform: scale(0.92);
+  opacity: 0;
+  transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.35s ease;
+}
+
+.game-splash.visible .game-splash-logo {
+  transform: scale(1);
+  opacity: 1;
+}
