@@ -42,12 +42,16 @@ function showGameSplash(durationMs = 2500) {
   const splash = el("game-splash");
   if (!splash) return;
   clearTimeout(splashTimer);
-  splash.classList.remove("hidden");
-  requestAnimationFrame(() => splash.classList.add("visible"));
+  splash.classList.remove("hidden", "visible", "playing");
+  void splash.offsetWidth;
+  splash.classList.add("visible", "playing");
 
   splashTimer = setTimeout(() => {
     splash.classList.remove("visible");
-    splashTimer = setTimeout(() => splash.classList.add("hidden"), 280);
+    splashTimer = setTimeout(() => {
+      splash.classList.remove("playing");
+      splash.classList.add("hidden");
+    }, 280);
   }, durationMs);
 }
 
@@ -55,7 +59,7 @@ function hideGameSplashImmediate() {
   const splash = el("game-splash");
   if (!splash) return;
   clearTimeout(splashTimer);
-  splash.classList.remove("visible");
+  splash.classList.remove("visible", "playing");
   splash.classList.add("hidden");
 }
 
@@ -65,7 +69,6 @@ function applyMode(pref) {
   localStorage.setItem("pixh_mode", choice);
   const resolved = choice === "auto" ? (systemLightQuery.matches ? "light" : "dark") : choice;
   document.documentElement.dataset.mode = resolved;
-  document.documentElement.dataset.theme = resolved;
   el("mode-auto").classList.toggle("active", choice === "auto");
   el("mode-dark").classList.toggle("active", choice === "dark");
   el("mode-light").classList.toggle("active", choice === "light");
