@@ -38,7 +38,7 @@ function contrastInk(hex) {
   return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.56 ? "#06131f" : "#ffffff";
 }
 
-function showGameSplash(durationMs = 2500) {
+function showGameSplash(durationMs = 3500) {
   const splash = el("game-splash");
   if (!splash) return;
   clearTimeout(splashTimer);
@@ -313,7 +313,7 @@ function renderGames() {
 }
 
 async function openGame(game) {
-  showGameSplash(2500);
+  showGameSplash(3500);
   el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}`;
   el("player").classList.remove("hidden");
   resetEdgeExit();
