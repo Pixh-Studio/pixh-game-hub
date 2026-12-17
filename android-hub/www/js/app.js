@@ -22,7 +22,10 @@ function resolveMediaUrl(url = "") {
   const clean = String(url).trim();
   if (!clean) return "";
   if (/^https?:\/\//i.test(clean)) return clean;
-  return `${window.PIXH_CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}`;
+  const full = `${window.PIXH_CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}`;
+  const v = storeData?.updatedAt;
+  if (!v) return full;
+  return `${full}${full.includes("?") ? "&" : "?"}v=${encodeURIComponent(v)}`;
 }
 
 function vibrate(ms = 12) {
@@ -143,7 +146,7 @@ function applyCatalog(data) {
   window.PIXH_DATA = data;
   localStorage.setItem("pixh_cached_catalog", JSON.stringify(data));
   el("store-title").textContent = data.store?.name || "PIXH GAMES STORE";
-  if (el("store-subtitle") && data.store?.subtitle) {
+  if (el("store-subtitle") && data.store?.subtitle !== undefined) {
     el("store-subtitle").textContent = data.store.subtitle;
   }
   document.documentElement.dataset.theme = data.store?.theme || "emerald-neon";
@@ -314,7 +317,9 @@ function renderGames() {
 
 async function openGame(game) {
   showGameSplash(3500);
-  el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}`;
+  const v = storeData?.updatedAt || Date.now();
+  const sep = String(game.path).includes("?") ? "&" : "?";
+  el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}${sep}v=${encodeURIComponent(v)}`;
   el("player").classList.remove("hidden");
   resetEdgeExit();
   try {
@@ -408,7 +413,10 @@ Plugins.App?.addListener("backButton", () => {
   }
 });
 
-// Automatic silent refresh for minor updates & new APK notifications
+// Automatic silent refresh for minor updates, Android app resume & new APK notifications
+Plugins.App?.addListener("appStateChange", ({ isActive }) => {
+  if (isActive) loadCatalog(false);
+});
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") loadCatalog(false);
 });
