@@ -30,14 +30,14 @@
       "path": "games/the-gen-z-penguin/index.html",
       "orientation": "landscape",
       "status": "live",
-      "new": true,
+      "new": false,
       "tags": [
         "Runner",
         "2D",
         "Featured"
       ],
       "banner": "games/the-gen-z-penguin/banner.png",
-      "badge": "new"
+      "badge": "updated"
     },
     {
       "id": "aura-farm",
