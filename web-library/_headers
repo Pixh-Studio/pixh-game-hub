@@ -1,2 +1,11 @@
 /*
   Access-Control-Allow-Origin: *
+
+/games.json
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/admin-for-me/*
+  Cache-Control: no-store, no-cache, must-revalidate, max-age=0
+
+/games/*/*.html
+  Cache-Control: no-cache, must-revalidate
