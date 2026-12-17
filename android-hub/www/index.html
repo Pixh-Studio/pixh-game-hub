@@ -10,12 +10,25 @@
   <div class="ambient-bg" aria-hidden="true"></div>
 
   <header id="store-topbar" class="topbar glass">
-    <img src="icon.png" alt="PX" class="brand-icon" onerror="this.style.display='none';this.nextElementSibling.style.display='grid';" />
-    <div class="brand-icon brand-fallback" style="display:none;">PX</div>
-
     <div class="topbar-middle">
       <div class="brand-titles">
-        <h1 id="store-title">PIXH GAMES STORE</h1>
+        <h1 id="store-title" style="display:none;">PIXH GAMES STORE</h1>
+        <div class="pixh-header-brand" aria-label="PIXH Games Store">
+          <svg class="pixh-header-wordmark" viewBox="0 0 268 72" role="img" aria-label="PIXH">
+            <path fill="currentColor" d="M 0 0 H 40 A 22 22 0 0 1 40 44 H 12 V 72 H 0 V 32 H 40 A 10 10 0 0 0 40 12 H 0 Z" />
+            <rect fill="currentColor" x="84" y="0" width="12" height="72" />
+            <path fill="currentColor" d="M 118 0 H 133 L 184 72 H 169 Z" />
+            <path fill="currentColor" d="M 118 72 H 133 L 154 42 L 146.5 31.5 Z" />
+            <path fill="currentColor" d="M 169 0 H 184 L 164 28 L 156.5 17.5 Z" />
+            <rect fill="currentColor" x="206" y="0" width="12" height="72" />
+            <rect fill="currentColor" x="256" y="0" width="12" height="72" />
+            <rect fill="currentColor" x="206" y="30" width="62" height="12" />
+          </svg>
+          <span class="pixh-header-stack">
+            <span class="pixh-header-sub">GAMES</span>
+            <span class="pixh-header-sub">STORE</span>
+          </span>
+        </div>
         <span id="store-subtitle" class="brand-sub">Lets Enjoy.. 👻😉</span>
       </div>
       <div id="topbar-dock-slot" class="topbar-dock-slot"></div>
@@ -122,7 +135,7 @@
     </div>
   </div>
 
-  <!-- 2.5s Animated PIXH Studio Game Loading Splash -->
+  <!-- 3.5s Animated PIXH Studio Game Loading Splash -->
   <div id="game-splash" class="game-splash hidden" aria-hidden="true">
     <svg class="game-splash-logo" viewBox="0 0 268 72" role="img" aria-label="PIXH">
       <defs>
