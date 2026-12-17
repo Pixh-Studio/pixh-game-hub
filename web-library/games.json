@@ -86,20 +86,6 @@
       ],
       "banner": "",
       "badge": "upcoming"
-    },
-    {
-      "id": "So",
-      "title": "New Game ",
-      "icon": "💙",
-      "path": "",
-      "orientation": "auto",
-      "status": "soon",
-      "badge": "upcoming",
-      "new": false,
-      "tags": [
-        "Arcade"
-      ],
-      "banner": ""
     }
   ]
 }
