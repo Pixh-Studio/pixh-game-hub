@@ -28,7 +28,7 @@
       "title": "The Gen-Z Penguin",
       "icon": "🐧",
       "path": "games/the-gen-z-penguin/index.html",
-      "orientation": "auto",
+      "orientation": "landscape",
       "status": "live",
       "new": true,
       "tags": [
@@ -53,7 +53,7 @@
         "Featured"
       ],
       "banner": "games/aura-farm/banner.png",
-      "badge": "updated"
+      "badge": ""
     },
     {
       "id": "next-game",
