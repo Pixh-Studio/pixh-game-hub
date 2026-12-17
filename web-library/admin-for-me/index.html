@@ -318,8 +318,8 @@
 
     .editor-tabs {
       display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 5px;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 4px;
       padding: 6px;
       margin: 12px 14px 4px;
       border-radius: 18px;
@@ -816,6 +816,81 @@
     }
     .toast.show { opacity: 1; transform: translateY(0); }
     .hidden { display: none !important; }
+  
+    /* Android Push Notification Live Preview */
+    .push-preview-card {
+      background: linear-gradient(155deg, #1b2234, #121725);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 18px;
+      padding: 12px 14px;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .push-pv-head {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 11px;
+      color: #94a3b8;
+    }
+    .push-pv-appicon {
+      width: 18px;
+      height: 18px;
+      border-radius: 5px;
+      background: linear-gradient(135deg, #ff6b86, #e11d48);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .push-pv-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      color: #f8fafc;
+      line-height: 1.25;
+      word-break: break-word;
+    }
+    .push-pv-body {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.38;
+      word-break: break-word;
+    }
+    .push-pv-img {
+      width: 100%;
+      max-height: 120px;
+      object-fit: cover;
+      border-radius: 11px;
+      display: none;
+      margin-top: 2px;
+      border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+    .push-pv-img.show { display: block; }
+    .push-history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .push-hist-item {
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      align-items: center;
+    }
+    .push-hist-item strong { color: #f8fafc; display: block; font-size: 12px; }
+    .push-hist-time { color: #64748b; font-size: 10.5px; white-space: nowrap; }
+
   </style>
 </head>
 <body>
@@ -852,9 +927,10 @@
   <main class="workspace">
     <aside class="editor-panel">
       <nav class="editor-tabs">
-        <button class="tab-btn active" data-tab="theme">UI &amp; Glass</button>
+        <button class="tab-btn active" data-tab="theme">UI</button>
         <button class="tab-btn" data-tab="hero">Hero</button>
         <button class="tab-btn" data-tab="games">Games</button>
+        <button class="tab-btn" data-tab="push">Push</button>
         <button class="tab-btn" data-tab="github">GitHub</button>
       </nav>
 
@@ -1017,7 +1093,73 @@
           </div>
         </section>
 
-        <!-- TAB 4: GITHUB AUTH -->
+        <!-- TAB 4: PUSH BROADCAST -->
+        <section class="tab-pane" id="pane-push">
+          <div class="control-card">
+            <h2>Live Android Notification Preview</h2>
+            <div class="push-preview-card">
+              <div class="push-pv-head">
+                <span class="push-pv-appicon">P</span>
+                <span>PIXH GAMES STORE • now</span>
+              </div>
+              <div class="push-pv-title" id="pv-push-title">New Game Update Live!</div>
+              <div class="push-pv-body" id="pv-push-body">Tap to jump straight into the latest PIXH release.</div>
+              <img class="push-pv-img" id="pv-push-img" alt="Push banner preview" />
+            </div>
+          </div>
+
+          <div class="control-card">
+            <h2>Send Real Device Push</h2>
+            <div class="field">
+              <label for="inp-push-title">Notification Title</label>
+              <input type="text" id="inp-push-title" placeholder="e.g. 🐧 New Update Live!" maxlength="90" />
+            </div>
+            <div class="field">
+              <label for="inp-push-body">Message Body</label>
+              <textarea id="inp-push-body" rows="3" placeholder="Write a short message for players..." maxlength="240"></textarea>
+            </div>
+            <div class="field">
+              <label for="inp-push-game">Open Game on Tap (optional)</label>
+              <select id="inp-push-game"></select>
+            </div>
+            <div class="field">
+              <label for="inp-push-image">Big Banner Image URL (optional)</label>
+              <input type="url" id="inp-push-image" placeholder="https://pixh-game-hub.pixhstudio.workers.dev/games/..." />
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <button class="tool-btn" id="btn-push-use-banner" type="button">Use Linked Game Banner</button>
+              <button class="tool-btn primary" id="btn-send-push" type="button" style="flex:1;">Send Push to All Phones</button>
+            </div>
+            <p class="status-note" id="push-send-status"></p>
+          </div>
+
+          <div class="control-card">
+            <h2>Push API Settings</h2>
+            <p class="status-note">Saved only in this browser's localStorage. Uses your Cloudflare Push Worker.</p>
+            <div class="field">
+              <label for="inp-push-url">Cloudflare Push Worker URL</label>
+              <input type="url" id="inp-push-url" placeholder="https://pixh-push-api.pixhstudio.workers.dev" />
+            </div>
+            <div class="field">
+              <label for="inp-push-key">Admin Push Key (ADMIN_PUSH_KEY)</label>
+              <input type="password" id="inp-push-key" placeholder="Your secret Admin Push Key" />
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="tool-btn primary" id="btn-save-push-cfg" type="button" style="flex:1;">Save Push Settings</button>
+              <button class="tool-btn danger" id="btn-clear-push-cfg" type="button">Clear</button>
+            </div>
+            <p class="status-note" id="push-cfg-status"></p>
+          </div>
+
+          <div class="control-card">
+            <h2>Recent Broadcasts (This Device)</h2>
+            <div class="push-history-list" id="push-history-list">
+              <p class="status-note">No notifications sent from this browser yet.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: GITHUB AUTH -->
         <section class="tab-pane" id="pane-github">
           <div class="control-card">
             <h2>GitHub Publishing Token</h2>
@@ -1190,7 +1332,8 @@
       if (!clean) return "";
       if (localPreviewMap[clean]) return localPreviewMap[clean];
       if (/^(https?:|data:)/i.test(clean)) return clean;
-      return `${CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}`;
+      const v = catalog.updatedAt ? `?v=${catalog.updatedAt}` : "";
+      return `${CONFIG.LIBRARY_URL}/${clean.replace(/^\/+/, "")}${v}`;
     }
 
     function contrastInk(hex) {
@@ -1206,7 +1349,7 @@
       const d = JSON.parse(JSON.stringify(data || FALLBACK_CATALOG));
       d.store = d.store || {};
       d.store.name = d.store.name || "PIXH GAMES STORE";
-      d.store.subtitle = d.store.subtitle || "Lets Enjoy.. 👻😉";
+      d.store.subtitle = d.store.subtitle !== undefined ? String(d.store.subtitle) : "Lets Enjoy.. 👻😉";
       d.store.theme = d.store.theme || "emerald-neon";
       d.store.ui = { ...DEFAULT_UI, ...(d.store.ui || {}) };
       d.store.banner = d.store.banner || {};
@@ -1214,17 +1357,48 @@
       return d;
     }
 
+    function base64ToUtf8(b64) {
+      const bin = atob(String(b64 || "").replace(/\s+/g, ""));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder().decode(bytes);
+    }
+
     async function loadLiveCatalog() {
-      try {
-        const res = await fetch(`${CONFIG.LIBRARY_URL}/games.json?t=${Date.now()}`, { cache: "no-store" });
-        if (!res.ok) throw new Error("HTTP " + res.status);
-        catalog = ensureShape(await res.json());
-        $("conn-label").textContent = `Connected • Build v${catalog.latestBuild || 1} • ${catalog.games.length} games`;
-        showToast("Loaded live games.json");
-      } catch {
-        catalog = ensureShape(catalog);
-        $("conn-label").textContent = "Offline Preview Mode (Publish uses GitHub API)";
+      const token = getToken();
+      let loaded = false;
+
+      if (token) {
+        try {
+          const ghUrl = `https://api.github.com/repos/${CONFIG.GH_OWNER}/${CONFIG.GH_REPO}/contents/${CONFIG.GH_FILE}?t=${Date.now()}`;
+          const ghRes = await fetch(ghUrl, {
+            cache: "no-store",
+            headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json" }
+          });
+          if (ghRes.ok) {
+            const meta = await ghRes.json();
+            const parsed = JSON.parse(base64ToUtf8(meta.content));
+            catalog = ensureShape(parsed);
+            $("conn-label").textContent = `GitHub Direct • Build v${catalog.latestBuild || 1} • ${catalog.games.length} games`;
+            showToast("Loaded latest games.json from GitHub");
+            loaded = true;
+          }
+        } catch {}
       }
+
+      if (!loaded) {
+        try {
+          const res = await fetch(`${CONFIG.LIBRARY_URL}/games.json?t=${Date.now()}`, { cache: "no-store" });
+          if (!res.ok) throw new Error("HTTP " + res.status);
+          catalog = ensureShape(await res.json());
+          $("conn-label").textContent = `Cloudflare Live • Build v${catalog.latestBuild || 1} • ${catalog.games.length} games`;
+          showToast("Loaded live games.json");
+        } catch {
+          catalog = ensureShape(catalog);
+          $("conn-label").textContent = "Offline Preview Mode (Publish uses GitHub API)";
+        }
+      }
+
       syncControls();
       renderPhone();
     }
@@ -1416,6 +1590,15 @@
       catalog.games.forEach((g) => heroSel.add(new Option(g.title || g.id, g.id)));
       heroSel.value = catalog.store.banner.gameId || catalog.games[0]?.id || "";
 
+      const pushSel = $("inp-push-game");
+      if (pushSel) {
+        const prevPushGame = pushSel.value;
+        pushSel.innerHTML = "";
+        pushSel.add(new Option("None (Just open PIXH Store)", ""));
+        catalog.games.filter((g) => g.status === "live").forEach((g) => pushSel.add(new Option(g.title || g.id, g.id)));
+        pushSel.value = prevPushGame || "";
+      }
+
       renderGameEditorList();
       updateAuthStatus();
     }
@@ -1493,6 +1676,7 @@
       btn.disabled = true;
       btn.textContent = "Publishing...";
       try {
+        catalog.updatedAt = Date.now();
         const jsonStr = JSON.stringify(catalog, null, 2) + "\n";
         await githubPutFile(CONFIG.GH_FILE, utf8ToBase64(jsonStr), "Update PIXH store via Admin Studio");
         showToast("Published live to GitHub & Cloudflare!");
@@ -1794,6 +1978,148 @@
         updateAuthStatus();
         showToast("Token cleared");
       };
+
+
+      // Push Broadcast Logic
+      const DEFAULT_PUSH_URL = "https://pixh-push-api.pixhstudio.workers.dev";
+      const getPushUrl = () => localStorage.getItem("pixh_push_url") || DEFAULT_PUSH_URL;
+      const getPushKey = () => localStorage.getItem("pixh_push_key") || "";
+
+      function updatePushPreview() {
+        const title = $("inp-push-title").value.trim() || "New Game Update Live!";
+        const body = $("inp-push-body").value.trim() || "Tap to jump straight into the latest PIXH release.";
+        const img = $("inp-push-image").value.trim();
+        $("pv-push-title").textContent = title;
+        $("pv-push-body").textContent = body;
+        const imgEl = $("pv-push-img");
+        if (img && /^https?:\/\//i.test(img)) {
+          imgEl.src = img;
+          imgEl.classList.add("show");
+        } else {
+          imgEl.removeAttribute("src");
+          imgEl.classList.remove("show");
+        }
+      }
+
+      function updatePushCfgStatus() {
+        const url = getPushUrl();
+        const hasKey = !!getPushKey();
+        $("inp-push-url").value = url;
+        $("push-cfg-status").textContent = hasKey
+          ? `Connected to ${url} (Admin Push Key saved)`
+          : "Enter your ADMIN_PUSH_KEY secret from Cloudflare to enable sending.";
+      }
+
+      function renderPushHistory() {
+        const listEl = $("push-history-list");
+        const items = JSON.parse(localStorage.getItem("pixh_push_history") || "[]");
+        if (!items.length) {
+          listEl.innerHTML = `<p class="status-note">No notifications sent from this browser yet.</p>`;
+          return;
+        }
+        listEl.innerHTML = items.slice(0, 6).map((item) => `
+          <div class="push-hist-item">
+            <div><strong>${esc(item.title)}</strong>${esc(item.body)}</div>
+            <span class="push-hist-time">${esc(item.time)}</span>
+          </div>
+        `).join("");
+      }
+
+      $("inp-push-title").oninput = updatePushPreview;
+      $("inp-push-body").oninput = updatePushPreview;
+      $("inp-push-image").oninput = updatePushPreview;
+
+      $("btn-push-use-banner").onclick = () => {
+        const gid = $("inp-push-game").value;
+        const g = (catalog.games || []).find((x) => x.id === gid) || (catalog.games || [])[selectedIdx];
+        if (!g || !g.banner) {
+          showToast("Select a game with a banner first", true);
+          return;
+        }
+        const resolved = resolveMedia(g.banner).split("?")[0];
+        $("inp-push-image").value = resolved;
+        updatePushPreview();
+        showToast("Banner URL filled");
+      };
+
+      $("btn-save-push-cfg").onclick = () => {
+        const url = $("inp-push-url").value.trim().replace(/\/+$/, "") || DEFAULT_PUSH_URL;
+        const key = $("inp-push-key").value.trim();
+        localStorage.setItem("pixh_push_url", url);
+        if (key) {
+          localStorage.setItem("pixh_push_key", key);
+          $("inp-push-key").value = "";
+        }
+        updatePushCfgStatus();
+        showToast("Push settings saved on this device");
+      };
+
+      $("btn-clear-push-cfg").onclick = () => {
+        localStorage.removeItem("pixh_push_key");
+        $("inp-push-key").value = "";
+        updatePushCfgStatus();
+        showToast("Admin Push Key cleared");
+      };
+
+      $("btn-send-push").onclick = async () => {
+        const title = $("inp-push-title").value.trim();
+        const body = $("inp-push-body").value.trim();
+        const image = $("inp-push-image").value.trim();
+        const gameId = $("inp-push-game").value.trim();
+        const url = getPushUrl();
+        const key = getPushKey();
+
+        if (!key) {
+          showToast("Save your Admin Push Key below first", true);
+          $("inp-push-key").focus();
+          return;
+        }
+        if (!title || !body) {
+          showToast("Enter both a title and message body", true);
+          return;
+        }
+
+        const btn = $("btn-send-push");
+        const status = $("push-send-status");
+        btn.disabled = true;
+        btn.textContent = "Sending...";
+        status.textContent = "Broadcasting to topic pixh_all...";
+
+        try {
+          const res = await fetch(url, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-Admin-Key": key
+            },
+            body: JSON.stringify({ title, body, image, gameId, topic: "pixh_all" })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) {
+            throw new Error(data.error || `HTTP ${res.status}`);
+          }
+          const hist = JSON.parse(localStorage.getItem("pixh_push_history") || "[]");
+          hist.unshift({
+            title,
+            body,
+            time: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+          });
+          localStorage.setItem("pixh_push_history", JSON.stringify(hist.slice(0, 10)));
+          renderPushHistory();
+          status.textContent = `Sent! (${data.messageId || "Delivered to FCM"})`;
+          showToast("Push notification sent to all phones!");
+        } catch (err) {
+          status.textContent = `Failed: ${err.message}`;
+          showToast(`Push failed: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Send Push to All Phones";
+        }
+      };
+
+      updatePushCfgStatus();
+      updatePushPreview();
+      renderPushHistory();
 
       $("btn-reload").onclick = loadLiveCatalog;
       $("btn-publish").onclick = publishCatalog;
