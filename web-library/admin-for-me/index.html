@@ -2010,6 +2010,10 @@
           : "Enter your ADMIN_PUSH_KEY secret from Cloudflare to enable sending.";
       }
 
+      function escPush(s = "") {
+        return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      }
+
       function renderPushHistory() {
         const listEl = $("push-history-list");
         const items = JSON.parse(localStorage.getItem("pixh_push_history") || "[]");
@@ -2019,8 +2023,8 @@
         }
         listEl.innerHTML = items.slice(0, 6).map((item) => `
           <div class="push-hist-item">
-            <div><strong>${esc(item.title)}</strong>${esc(item.body)}</div>
-            <span class="push-hist-time">${esc(item.time)}</span>
+            <div><strong>${escPush(item.title)}</strong>${escPush(item.body)}</div>
+            <span class="push-hist-time">${escPush(item.time)}</span>
           </div>
         `).join("");
       }
