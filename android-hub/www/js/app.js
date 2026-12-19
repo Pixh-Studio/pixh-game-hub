@@ -540,10 +540,17 @@ async function initPushNotifications() {
 }
 
 
-// === GLOBAL TOP 50 LEADERBOARD & GAME SCORE BRIDGE ===
+// === GLOBAL TOP 50 LEADERBOARD, PROFILE PHOTO & GAME SCORE BRIDGE ===
 const LB_AVATAR_COLORS = ["#0ea5e9", "#6366f1", "#ec4899", "#10b981", "#f59e0b", "#8b5cf6", "#14b8a6"];
 const LB_CROWN_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>`;
+const LB_CAM_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" width="11" height="11" aria-hidden="true"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/></svg>`;
+const LB_TROPHY_EMPTY_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" width="38" height="38" aria-hidden="true"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>`;
 let lbActiveGameId = "";
+
+function lbQuery(id, fallbackSelector) {
+  const modal = el("leaderboard-modal");
+  return el(id) || (modal ? modal.querySelector(fallbackSelector) : null);
+}
 
 function getPixhPlayerId() {
   let id = localStorage.getItem("pixh_player_id");
@@ -563,12 +570,103 @@ function getPixhPlayerName() {
   return name;
 }
 
+function getPixhPlayerAvatar() {
+  const raw = localStorage.getItem("pixh_player_avatar") || "";
+  return /^data:image\/(jpeg|webp|png);base64,/i.test(raw) ? raw : "";
+}
+
+function isSafeAvatar(url = "") {
+  return typeof url === "string" && /^data:image\/(jpeg|webp|png);base64,/i.test(url) && url.length <= 14000;
+}
+
 function lbInitials(name = "") {
   return String(name).replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "PX";
 }
 
+function lbAvatarInner(name, avatarUrl) {
+  if (isSafeAvatar(avatarUrl)) {
+    return `<img class="lb-avatar-img" src="${avatarUrl}" alt="" />`;
+  }
+  return esc(lbInitials(name));
+}
+
+function compressAvatarFile(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("Read failed"));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error("Invalid image"));
+      img.onload = () => {
+        const size = 72;
+        const canvas = document.createElement("canvas");
+        canvas.width = size;
+        canvas.height = size;
+        const ctx = canvas.getContext("2d");
+        const side = Math.min(img.width, img.height);
+        const sx = (img.width - side) / 2;
+        const sy = (img.height - side) / 2;
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, size, size);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+        resolve(dataUrl);
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
+function ensureLbAvatarPicker() {
+  const myRankEl = lbQuery("lb-my-rank", "#my-rank, .lb-my-rank, [id*='my-rank']");
+  if (!myRankEl) return;
+  let btn = el("lb-my-avatar-btn");
+  let input = el("lb-avatar-input");
+
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.type = "button";
+    btn.id = "lb-my-avatar-btn";
+    btn.className = "lb-my-avatar-btn";
+    btn.title = "Change profile photo";
+    myRankEl.insertAdjacentElement("afterend", btn);
+
+    input = document.createElement("input");
+    input.type = "file";
+    input.id = "lb-avatar-input";
+    input.accept = "image/*";
+    input.style.display = "none";
+    document.body.appendChild(input);
+
+    btn.onclick = () => {
+      vibrate(8);
+      input.value = "";
+      input.click();
+    };
+
+    input.onchange = async () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressAvatarFile(file);
+        localStorage.setItem("pixh_player_avatar", dataUrl);
+        updateMyAvatarButton();
+        if (lbActiveGameId) loadLeaderboard(lbActiveGameId);
+      } catch {}
+    };
+  }
+  updateMyAvatarButton();
+}
+
+function updateMyAvatarButton() {
+  const btn = el("lb-my-avatar-btn");
+  if (!btn) return;
+  const avatar = getPixhPlayerAvatar();
+  const name = getPixhPlayerName();
+  btn.innerHTML = `${lbAvatarInner(name, avatar)}<span class="lb-my-avatar-cam">${LB_CAM_SVG}</span>`;
+}
+
 function renderLbTabs() {
-  const wrap = el("lb-game-tabs");
+  const wrap = lbQuery("lb-game-tabs", ".lb-game-tabs, [id*='game-tabs']");
   if (!wrap) return;
   const liveGames = (storeData?.games || []).filter((g) => g.status === "live");
   if (!liveGames.length) {
@@ -582,7 +680,7 @@ function renderLbTabs() {
   liveGames.forEach((g) => {
     const btn = document.createElement("button");
     btn.type = "button";
-    btn.className = "lb-tab" + (g.id === lbActiveGameId ? " active" : "");
+    btn.className = "lb-tab lb-tab-btn" + (g.id === lbActiveGameId ? " active" : "");
     btn.textContent = g.title;
     btn.onclick = () => {
       if (lbActiveGameId === g.id) return;
@@ -596,12 +694,15 @@ function renderLbTabs() {
 }
 
 async function loadLeaderboard(gameId) {
-  const podiumEl = el("lb-podium");
-  const listEl = el("lb-list");
-  if (!gameId || !podiumEl || !listEl) return;
+  const podiumEl = lbQuery("lb-podium", ".lb-podium, [id*='podium']");
+  const listEl = lbQuery("lb-list", ".lb-list, .lb-rank-list, [id*='rank-list'], [id*='lb-list']");
+  const myNameEl = lbQuery("lb-my-name", "#lb-my-tag, .lb-my-name, [id*='my-name'], [id*='my-tag']");
+  if (myNameEl) myNameEl.textContent = getPixhPlayerName();
+  ensureLbAvatarPicker();
+  if (!gameId) return;
 
-  podiumEl.innerHTML = `<div class="lb-loading">Loading rankings...</div>`;
-  listEl.innerHTML = "";
+  if (podiumEl) podiumEl.innerHTML = `<div class="lb-loading">Loading rankings...</div>`;
+  if (listEl) listEl.innerHTML = "";
 
   try {
     const res = await fetch(
@@ -612,23 +713,32 @@ async function loadLeaderboard(gameId) {
     const entries = Array.isArray(data?.entries) ? data.entries : [];
     renderLeaderboard(entries);
   } catch {
-    podiumEl.innerHTML = `<div class="lb-empty">Could not load leaderboard right now.</div>`;
+    if (podiumEl) {
+      podiumEl.innerHTML = `<div class="lb-empty">${LB_TROPHY_EMPTY_SVG}<strong>Couldn't load rankings</strong><span>Check your connection and try again.</span></div>`;
+    }
   }
 }
 
 function renderLeaderboard(entries) {
-  const podiumEl = el("lb-podium");
-  const listEl = el("lb-list");
+  const podiumEl = lbQuery("lb-podium", ".lb-podium, [id*='podium']");
+  const listEl = lbQuery("lb-list", ".lb-list, .lb-rank-list, [id*='rank-list'], [id*='lb-list']");
+  const myRankEl = lbQuery("lb-my-rank", "#my-rank, .lb-my-rank, [id*='my-rank']");
+  const myNameEl = lbQuery("lb-my-name", "#lb-my-tag, .lb-my-name, [id*='my-name'], [id*='my-tag']");
+  const myScoreEl = lbQuery("lb-my-score", "#my-score, .lb-my-score, [id*='my-score']");
   const myId = getPixhPlayerId();
   const myName = getPixhPlayerName();
+  const myAvatar = getPixhPlayerAvatar();
 
-  if (el("lb-my-name")) el("lb-my-name").textContent = myName;
+  if (myNameEl) myNameEl.textContent = myName;
+  ensureLbAvatarPicker();
 
   if (!entries.length) {
-    podiumEl.innerHTML = `<div class="lb-empty">No scores yet. Play a game to claim #1!</div>`;
-    listEl.innerHTML = "";
-    if (el("lb-my-rank")) el("lb-my-rank").textContent = "—";
-    if (el("lb-my-score")) el("lb-my-score").textContent = "0";
+    if (podiumEl) {
+      podiumEl.innerHTML = `<div class="lb-empty">${LB_TROPHY_EMPTY_SVG}<strong>No scores yet</strong><span>Play a round to claim #1 on the global board!</span></div>`;
+    }
+    if (listEl) listEl.innerHTML = "";
+    if (myRankEl) myRankEl.textContent = "#—";
+    if (myScoreEl) myScoreEl.textContent = "0";
     return;
   }
 
@@ -638,40 +748,46 @@ function renderLeaderboard(entries) {
     { idx: 2, cls: "third", rank: 3 }
   ];
 
-  podiumEl.innerHTML = podSpec.map(({ idx, cls, rank }) => {
-    const item = entries[idx];
-    if (!item) return `<div class="lb-pod ${cls}"><div class="lb-pod-name">—</div></div>`;
-    return `
-      <div class="lb-pod ${cls}">
-        ${rank === 1 ? `<div class="lb-crown">${LB_CROWN_SVG}</div>` : ""}
-        <div class="lb-avatar-wrap">
-          <div class="lb-avatar">${esc(lbInitials(item.name))}</div>
-          <span class="lb-rank-dot">${rank}</span>
-        </div>
-        <div class="lb-pod-name">${esc(item.name)}</div>
-        <div class="lb-pod-score">${Number(item.score || 0).toLocaleString()}</div>
-      </div>`;
-  }).join("");
+  if (podiumEl) {
+    podiumEl.innerHTML = podSpec.map(({ idx, cls, rank }) => {
+      const item = entries[idx];
+      if (!item) return `<div class="lb-pod ${cls}"><div class="lb-pod-name">—</div></div>`;
+      const avatarSrc = item.avatar || (item.playerId === myId ? myAvatar : "");
+      return `
+        <div class="lb-pod ${cls}">
+          ${rank === 1 ? `<div class="lb-crown">${LB_CROWN_SVG}</div>` : ""}
+          <div class="lb-avatar-wrap">
+            <div class="lb-avatar">${lbAvatarInner(item.name, avatarSrc)}</div>
+            <span class="lb-rank-dot">${rank}</span>
+          </div>
+          <div class="lb-pod-name">${esc(item.name)}</div>
+          <div class="lb-pod-score">${Number(item.score || 0).toLocaleString()}</div>
+        </div>`;
+    }).join("");
+  }
 
-  listEl.innerHTML = entries.slice(3).map((item, i) => {
-    const isMe = item.playerId === myId;
-    const col = LB_AVATAR_COLORS[i % LB_AVATAR_COLORS.length];
-    return `
-      <div class="lb-row${isMe ? " is-me" : ""}">
-        <span class="lb-row-rank">${i + 4}</span>
-        <span class="lb-row-avatar" style="background:${col};">${esc(lbInitials(item.name))}</span>
-        <div class="lb-row-info">
-          <span class="lb-row-name">${esc(item.name)}</span>
-          ${isMe ? `<span class="lb-you-tag">YOU</span>` : ""}
-        </div>
-        <span class="lb-row-score">${Number(item.score || 0).toLocaleString()}</span>
-      </div>`;
-  }).join("");
+  if (listEl) {
+    listEl.innerHTML = entries.slice(3).map((item, i) => {
+      const isMe = item.playerId === myId;
+      const col = LB_AVATAR_COLORS[i % LB_AVATAR_COLORS.length];
+      const avatarSrc = item.avatar || (isMe ? myAvatar : "");
+      return `
+        <div class="lb-row${isMe ? " is-me" : ""}">
+          <span class="lb-row-rank">${i + 4}</span>
+          <span class="lb-row-avatar" style="background:${col};">${lbAvatarInner(item.name, avatarSrc)}</span>
+          <div class="lb-row-info">
+            <span class="lb-row-name">${esc(item.name)}</span>
+            ${isMe ? `<span class="lb-you-tag">YOU</span>` : ""}
+          </div>
+          <span class="lb-row-score">${Number(item.score || 0).toLocaleString()}</span>
+        </div>`;
+    }).join("");
+  }
 
   const myIdx = entries.findIndex((x) => x.playerId === myId);
   const me = entries[myIdx];
-  if (el("lb-my-rank")) el("lb-my-rank").textContent = myIdx >= 0 ? `#${myIdx + 1}` : "—";
-  if (el("lb-my-score")) el("lb-my-score").textContent = me ? Number(me.score || 0).toLocaleString() : "0";
+  if (myRankEl) myRankEl.textContent = myIdx >= 0 ? `#${myIdx + 1}` : "#—";
+  if (myScoreEl) myScoreEl.textContent = me ? Number(me.score || 0).toLocaleString() : "0";
 }
 
 async function submitGameScore(gameId, rawScore) {
@@ -685,6 +801,7 @@ async function submitGameScore(gameId, rawScore) {
         gameId,
         playerId: getPixhPlayerId(),
         name: getPixhPlayerName(),
+        avatar: getPixhPlayerAvatar(),
         score
       })
     });
@@ -709,18 +826,26 @@ el("lb-btn")?.addEventListener("click", () => {
   if (lbActiveGameId) loadLeaderboard(lbActiveGameId);
 });
 
-el("close-lb")?.addEventListener("click", () => {
+lbQuery("close-lb", "#lb-close, .lb-close, [id*='close']")?.addEventListener("click", () => {
   el("leaderboard-modal")?.classList.add("hidden");
 });
 
-el("lb-edit-name")?.addEventListener("click", () => {
+el("leaderboard-modal")?.addEventListener("click", (e) => {
+  if (e.target === el("leaderboard-modal")) {
+    el("leaderboard-modal").classList.add("hidden");
+  }
+});
+
+lbQuery("lb-edit-name", "#lb-edit-tag, #btn-edit-tag, [id*='edit']")?.addEventListener("click", () => {
   const current = getPixhPlayerName();
   const next = prompt("Enter your Gamer Tag (max 16 characters):", current);
   if (next === null) return;
   const cleaned = next.trim().slice(0, 16);
   if (!cleaned) return;
   localStorage.setItem("pixh_player_name", cleaned);
-  if (el("lb-my-name")) el("lb-my-name").textContent = cleaned;
+  const myNameEl = lbQuery("lb-my-name", "#lb-my-tag, .lb-my-name, [id*='my-name'], [id*='my-tag']");
+  if (myNameEl) myNameEl.textContent = cleaned;
+  updateMyAvatarButton();
 });
 
 window.applyPixhCatalog = applyCatalog;
