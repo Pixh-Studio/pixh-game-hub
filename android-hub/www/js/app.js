@@ -322,7 +322,7 @@ function renderGames() {
 
   const grid = el("game-grid");
   grid.innerHTML = "";
-  el("game-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
+  if (el("game-count")) el("game-count").textContent = "";
   el("empty-state").classList.toggle("hidden", list.length > 0);
 
   const badgeLabels = {
@@ -848,6 +848,98 @@ lbQuery("lb-edit-name", "#lb-edit-tag, #btn-edit-tag, [id*='edit']")?.addEventLi
   updateMyAvatarButton();
 });
 
+// === Custom PIXH-Logo-Inspired Geometric Mini Clock (Top-Left Notch Ear) ===
+const PIXH_CLOCK_GLYPHS = {
+  "0": {
+    w: 46,
+    svg: `<path d="M 12 0 H 30 A 16 16 0 0 1 46 16 V 56 A 16 16 0 0 1 30 72 H 16 A 16 16 0 0 1 0 56 V 16 H 12 V 54 A 6 6 0 0 0 18 60 H 28 A 6 6 0 0 0 34 54 V 18 A 6 6 0 0 0 28 12 H 12 Z"/>`
+  },
+  "1": {
+    w: 24,
+    svg: `<path d="M 0 0 H 24 V 72 H 12 V 12 H 0 Z"/>`
+  },
+  "2": {
+    w: 46,
+    svg: `<path d="M 0 0 H 30 A 16 16 0 0 1 46 16 V 26 A 16 16 0 0 1 30 42 H 12 V 60 H 46 V 72 H 0 V 30 H 30 A 4 4 0 0 0 34 26 V 16 A 4 4 0 0 0 30 12 H 0 Z"/>`
+  },
+  "3": {
+    w: 46,
+    svg: `<path d="M 0 0 H 30 A 16 16 0 0 1 46 16 V 56 A 16 16 0 0 1 30 72 H 0 V 60 H 30 A 4 4 0 0 0 34 56 V 46 A 4 4 0 0 0 30 42 H 12 V 30 H 30 A 4 4 0 0 0 34 26 V 16 A 4 4 0 0 0 30 12 H 0 Z"/>`
+  },
+  "4": {
+    w: 44,
+    svg: `<path d="M 0 0 H 12 V 34 H 32 V 0 H 44 V 72 H 32 V 46 H 0 Z"/>`
+  },
+  "5": {
+    w: 46,
+    svg: `<path d="M 0 0 H 46 V 12 H 12 V 30 H 30 A 16 16 0 0 1 46 46 V 56 A 16 16 0 0 1 30 72 H 0 V 60 H 30 A 4 4 0 0 0 34 56 V 46 A 4 4 0 0 0 30 42 H 0 Z"/>`
+  },
+  "6": {
+    w: 46,
+    svg: `<path fill-rule="evenodd" d="M 16 0 H 46 V 12 H 16 A 4 4 0 0 0 12 16 V 30 H 30 A 16 16 0 0 1 46 46 V 56 A 16 16 0 0 1 30 72 H 16 A 16 16 0 0 1 0 56 V 16 A 16 16 0 0 1 16 0 Z M 12 42 V 56 A 4 4 0 0 0 16 60 H 30 A 4 4 0 0 0 34 56 V 46 A 4 4 0 0 0 30 42 Z"/>`
+  },
+  "7": {
+    w: 44,
+    svg: `<path d="M 0 0 H 44 V 12 L 22 72 H 9 L 30 12 H 0 Z"/>`
+  },
+  "8": {
+    w: 46,
+    svg: `<path fill-rule="evenodd" d="M 16 0 H 30 A 16 16 0 0 1 46 16 V 56 A 16 16 0 0 1 30 72 H 16 A 16 16 0 0 1 0 56 V 16 A 16 16 0 0 1 16 0 Z M 16 12 A 4 4 0 0 0 12 16 V 30 H 34 V 16 A 4 4 0 0 0 30 12 Z M 12 42 V 56 A 4 4 0 0 0 16 60 H 30 A 4 4 0 0 0 34 56 V 42 Z"/>`
+  },
+  "9": {
+    w: 46,
+    svg: `<path fill-rule="evenodd" d="M 16 0 H 30 A 16 16 0 0 1 46 16 V 56 A 16 16 0 0 1 30 72 H 0 V 60 H 30 A 4 4 0 0 0 34 56 V 42 H 16 A 16 16 0 0 1 0 26 V 16 A 16 16 0 0 1 16 0 Z M 16 12 A 4 4 0 0 0 12 16 V 26 A 4 4 0 0 0 16 30 H 34 V 16 A 4 4 0 0 0 30 12 Z"/>`
+  },
+  ":": {
+    w: 16,
+    svg: `<rect class="pixh-clk-dot" x="2" y="16" width="12" height="12"/><rect class="pixh-clk-dot" x="2" y="44" width="12" height="12"/>`
+  }
+};
+
+function renderPixhClockSvg(timeDigits) {
+  let x = 0;
+  const gap = 11;
+  const parts = [];
+  for (const ch of timeDigits) {
+    const g = PIXH_CLOCK_GLYPHS[ch];
+    if (!g) continue;
+    parts.push(`<g transform="translate(${x},0)">${g.svg}</g>`);
+    x += g.w + gap;
+  }
+  const totalW = Math.max(1, x - gap);
+  return `<svg class="pixh-mini-clock-svg" viewBox="0 0 ${totalW} 72" fill="currentColor" aria-hidden="true">${parts.join("")}</svg>`;
+}
+
+function initPixhMiniClock() {
+  const topbar = el("store-topbar");
+  if (!topbar) return;
+  let clockEl = el("pixh-mini-clock");
+  if (!clockEl) {
+    clockEl = document.createElement("div");
+    clockEl.id = "pixh-mini-clock";
+    clockEl.className = "pixh-mini-clock";
+    clockEl.setAttribute("aria-hidden", "true");
+    topbar.prepend(clockEl);
+  }
+  let lastStamp = "";
+  const updateClock = () => {
+    const now = new Date();
+    const h24 = now.getHours();
+    const h12 = h24 % 12 || 12;
+    const mins = String(now.getMinutes()).padStart(2, "0");
+    const mer = h24 >= 12 ? "PM" : "AM";
+    const stamp = `${h12}:${mins} ${mer}`;
+    if (stamp === lastStamp) return;
+    lastStamp = stamp;
+    clockEl.innerHTML = `${renderPixhClockSvg(`${h12}:${mins}`)}<span class="pixh-mini-clock-meridiem">${mer}</span>`;
+  };
+  updateClock();
+  setInterval(updateClock, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) updateClock();
+  });
+}
+
 window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
 
@@ -861,4 +953,5 @@ if (cachedCatalog) {
 }
 loadCatalog(!cachedCatalog);
 loadPlayStats();
+initPixhMiniClock();
 initPushNotifications();
