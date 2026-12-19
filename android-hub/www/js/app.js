@@ -350,9 +350,7 @@ function renderGames() {
       badgeHtml = `<span class="badge-new badge-type-new">🔥 MOST PLAYED</span>`;
     }
 
-    const baseTags = (game.tags || []).slice(0, isLive && plays > 0 ? 2 : 3);
-    const tagsHtml = baseTags.map((t) => `<span class="tag">${esc(t)}</span>`).join("") +
-      (isLive && plays > 0 ? `<span class="tag">▶ ${esc(formatPlays(plays))}</span>` : "");
+const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
     card.innerHTML = `
       <div class="card-poster">
