@@ -2435,11 +2435,26 @@
           });
           localStorage.setItem("pixh_push_history", JSON.stringify(hist.slice(0, 10)));
           renderPushHistory();
+          status.textContent = `Sent! (${data.messageId || "Delivered to FCM"})`;
+          showToast("Push notification sent to all phones!");
+        } catch (err) {
+          status.textContent = `Failed: ${err.message}`;
+          showToast(`Push failed: ${err.message}`, true);
+        } finally {
+          btn.disabled = false;
+          btn.textContent = "Send Push to All Phones";
+        }
+      };
+
+      updatePushCfgStatus();
+      updatePushPreview();
+      renderPushHistory();
 
       // Live Play Analytics Logic
       async function loadLiveStats() {
         const apiBase = getPushUrl();
         const statusEl = $("stats-status");
+        statusEl.textContent = "Fetching live stats...";
         try {
           const res = await fetch(`${apiBase}/stats?t=${Date.now()}`, { cache: "no-store" });
           const data = await res.json();
@@ -2454,7 +2469,6 @@
             title: g.title || g.id,
             plays: Number(gameCounts[g.id] || 0)
           }));
-          // Include any tracked gameIds not currently in catalog
           Object.keys(gameCounts).forEach((gid) => {
             if (!rows.some((r) => r.id === gid)) {
               rows.push({ id: gid, title: gid, plays: Number(gameCounts[gid] || 0) });
@@ -2513,21 +2527,8 @@
         }
       };
 
+      window.loadPixhLiveStats = loadLiveStats;
       loadLiveStats();
-          status.textContent = `Sent! (${data.messageId || "Delivered to FCM"})`;
-          showToast("Push notification sent to all phones!");
-        } catch (err) {
-          status.textContent = `Failed: ${err.message}`;
-          showToast(`Push failed: ${err.message}`, true);
-        } finally {
-          btn.disabled = false;
-          btn.textContent = "Send Push to All Phones";
-        }
-      };
-
-      updatePushCfgStatus();
-      updatePushPreview();
-      renderPushHistory();
 
       $("btn-reload").onclick = () => { loadLiveCatalog(); loadLiveStats(); };
       $("btn-publish").onclick = publishCatalog;
