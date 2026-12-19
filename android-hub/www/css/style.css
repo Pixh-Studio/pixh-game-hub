@@ -34,13 +34,7 @@
 }
 
 /* Coloured Glass Accents (Controlled Live by Admin Special Updates) */
-[data-theme="emerald-neon"] {
-  --accent: #00e68a;
-  --accent-text: #06131f;
-  --orb-1: rgba(16, 185, 129, 0.52);
-  --orb-2: rgba(20, 184, 166, 0.44);
-  --orb-3: rgba(110, 231, 183, 0.28);
-}
+
 [data-theme="glacier-winter"] {
   --accent: #38bdf8;
   --accent-text: #04131f;
@@ -48,13 +42,7 @@
   --orb-2: rgba(99, 102, 241, 0.42);
   --orb-3: rgba(186, 230, 253, 0.32);
 }
-[data-theme="pixh-dark"] {
-  --accent: #a3ff12;
-  --accent-text: #0b1402;
-  --orb-1: rgba(163, 255, 18, 0.42);
-  --orb-2: rgba(99, 102, 241, 0.42);
-  --orb-3: rgba(56, 189, 248, 0.28);
-}
+
 [data-theme="festive-gold"] {
   --accent: #fbbf24;
   --accent-text: #1c1006;
