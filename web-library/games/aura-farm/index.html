@@ -706,6 +706,9 @@ function gameOver() {
   state = 'over'; musLose(); G.jump = G.vir = 0; P.tl = 0; keys.up = keys.down = false;
   const score = G.score, isBest = score > best;
   if (isBest) { best = score; store.set('aurafarm.best', String(best)); }
+  if (score > 0 && window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'PIXH_SCORE', gameId: 'aura-farm', score }, '*');
+  }
   setBest(); updateHud();
   let rank = RANKS[0];
   for (const r of RANKS) if (score >= r[0]) rank = r;
