@@ -38,6 +38,24 @@
   --input-bg: rgba(255, 255, 255, 0.65);
   --shadow: 0 10px 28px rgba(30, 58, 138, 0.14);
 }
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+html, body {
+  margin: 0;
+  padding: 0;
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+body {
+  font-family: system-ui, -apple-system, sans-serif;
+  background: var(--bg-base);
+  color: var(--text);
+  min-height: 100vh;
+  padding-bottom: calc(28px + env(safe-area-inset-bottom));
+}
+
 .ambient-bg {
   position: fixed;
   inset: 0;
@@ -67,28 +85,30 @@
 .hidden { display: none !important; }
 .muted { color: var(--muted); font-size: 13px; margin: 0; }
 
-/* Fixed-Height Morphing Topbar (Search/Settings stay; Store Name wipes up; Tags dock) */
-/* Flush, tight top header bar */
-html, body {
-  margin: 0;
-  padding-top: 0 !important;
-}
+/* Fixed-Height Flush Morphing Topbar */
 .topbar {
   position: sticky;
-  top: 0 !important;
+  top: 0;
   left: 0;
   right: 0;
+  z-index: 20;
   width: 100%;
-  height: 58px !important;
-  min-height: 58px !important;
-  margin: 0 !important;
-  padding: 0 14px !important;
-  border-top: 0 !important;
-  border-left: 0 !important;
-  border-right: 0 !important;
-  border-radius: 0 !important;
+  max-width: 100vw;
+  height: 58px;
+  min-height: 58px;
+  margin: 0;
+  padding: 0 14px;
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  border-top: 0;
+  border-left: 0;
+  border-right: 0;
+  border-radius: 0;
+  background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.22));
+  transition: background 0.24s ease, box-shadow 0.24s ease;
+  overflow: hidden;
 }
 .topbar.is-scrolled {
   background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.42));
@@ -536,8 +556,9 @@ html, body {
 /* Mobile Landscape Responsive Layout */
 @media (orientation: landscape) and (max-height: 540px) {
   .topbar {
-    height: calc(50px + env(safe-area-inset-top));
-    padding: env(safe-area-inset-top) max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left));
+    height: 50px;
+    min-height: 50px;
+    padding: 0 max(16px, env(safe-area-inset-right)) 0 max(16px, env(safe-area-inset-left));
   }
   .container {
     padding: 10px max(18px, env(safe-area-inset-right)) 16px max(18px, env(safe-area-inset-left));
@@ -941,13 +962,6 @@ html, body {
 .lb-edit-btn svg { width: 11px; height: 11px; }
 .lb-my-sub { font-size: 10.5px; color: #94a3b8; }
 .lb-my-score { font-size: 15.5px; font-weight: 800; font-variant-numeric: tabular-nums; color: #38bdf8; }
-/* Compact topbar without giant empty notch gap */
-.topbar {
-  height: auto !important;
-  min-height: 58px;
-  padding: max(10px, min(env(safe-area-inset-top, 0px), 22px)) max(14px, env(safe-area-inset-right)) 10px max(14px, env(safe-area-inset-left)) !important;
-}
-
 /* Polished Leaderboard game switcher pills */
 #lb-game-tabs {
   display: flex;
@@ -1045,3 +1059,40 @@ html, body {
 .lb-row-avatar {
   overflow: hidden;
 }
+
+/* Ensure app.js Leaderboard podium & row classes match seamlessly */
+.lb-avatar-wrap { position: relative; margin-bottom: 2px; }
+.lb-avatar {
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  color: #fff;
+  overflow: hidden;
+}
+.lb-pod.first .lb-avatar { width: 46px; height: 46px; background: linear-gradient(135deg, #f59e0b, #b45309); }
+.lb-pod.second .lb-avatar { background: linear-gradient(135deg, #64748b, #334155); }
+.lb-pod.third .lb-avatar { background: linear-gradient(135deg, #f97316, #c2410c); }
+.lb-rank-dot {
+  position: absolute;
+  bottom: -4px;
+  right: -4px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  font-size: 9.5px;
+  font-weight: 800;
+  display: grid;
+  place-items: center;
+  background: #0f172a;
+  color: #fff;
+}
+.lb-row-rank { width: 22px; text-align: center; font-size: 12px; font-weight: 800; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.lb-row-avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 800; color: #fff; flex-shrink: 0; overflow: hidden; }
+.lb-row-info { flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; }
+.lb-row-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lb-you-tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-text); flex-shrink: 0; }
+.lb-row-score { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
