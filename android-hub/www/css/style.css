@@ -1206,3 +1206,192 @@ body {
 .lb-row-name { font-size: 13px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lb-you-tag { font-size: 9px; font-weight: 800; padding: 2px 6px; border-radius: 6px; background: var(--accent); color: var(--accent-text); flex-shrink: 0; }
 .lb-row-score { font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+/* === Shareable Rank Card Modal & Game-Over Milestone Toast === */
+.lb-share-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 11px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--accent) 65%, rgba(255, 255, 255, 0.5));
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: transform 0.12s ease;
+}
+.lb-share-btn:active { transform: scale(0.95); }
+.lb-share-btn svg { width: 13px; height: 13px; }
+
+.pixh-share-modal {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(5, 8, 18, 0.72);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.pixh-share-sheet {
+  width: 100%;
+  max-width: 480px;
+  background: var(--glass-strong);
+  border-top: 1px solid var(--glass-border);
+  border-top-left-radius: 26px;
+  border-top-right-radius: 26px;
+  padding: 16px 16px calc(20px + env(safe-area-inset-bottom));
+  max-height: 92vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text);
+}
+.pixh-share-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pixh-share-head h3 { margin: 0; font-size: 16px; font-weight: 800; }
+.pixh-share-seg {
+  display: flex;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 12px;
+  background: var(--input-bg);
+  border: 1px solid var(--glass-border);
+}
+.pixh-share-seg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 7px 8px;
+  border-radius: 9px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pixh-share-seg button.active {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.pixh-share-canvas-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 6px 0;
+}
+.pixh-share-canvas-wrap canvas {
+  max-width: 100%;
+  max-height: 46vh;
+  height: auto;
+  border-radius: 16px;
+  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.38);
+  display: block;
+}
+.pixh-share-actions {
+  display: flex;
+  gap: 10px;
+}
+.pixh-share-actions button {
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+}
+
+/* Floating Game-Over Rank-Up / New High Score Toast */
+.pixh-milestone-toast {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left));
+  right: max(14px, env(safe-area-inset-right));
+  bottom: calc(18px + env(safe-area-inset-bottom));
+  z-index: 108;
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 11px 13px;
+  border-radius: 16px;
+  background: rgba(11, 16, 30, 0.88);
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border: 1px solid color-mix(in srgb, var(--accent) 68%, rgba(255, 255, 255, 0.4));
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: pixhToastIn 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes pixhToastIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+.pixh-mt-info { min-width: 0; flex: 1; }
+.pixh-mt-badge {
+  display: inline-block;
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #fbbf24;
+  color: #1c1006;
+  margin-bottom: 3px;
+}
+.pixh-mt-title {
+  font-size: 13px;
+  font-weight: 800;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pixh-mt-sub {
+  font-size: 11px;
+  color: #cbd5e1;
+  margin-top: 2px;
+}
+.pixh-mt-btns {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+.pixh-mt-share {
+  border: 0;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 12px;
+  font-weight: 800;
+  padding: 8px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.pixh-mt-close {
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.08);
+  color: #cbd5e1;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  font-size: 14px;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+}
