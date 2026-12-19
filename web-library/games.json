@@ -65,7 +65,8 @@
       "new": false,
       "tags": [
         "3D",
-        "Upcoming"
+        "Upcoming",
+        "Open world"
       ],
       "banner": "",
       "badge": "upcoming"
@@ -81,11 +82,12 @@
       "tags": [
         "3D",
         "18+",
-        "Upcoming"
+        "Upcoming",
+        "Open world"
       ],
       "banner": "",
       "badge": "upcoming"
     }
   ],
-  "updatedAt": 1797687001782
+  "updatedAt": 1797687114612
 }
