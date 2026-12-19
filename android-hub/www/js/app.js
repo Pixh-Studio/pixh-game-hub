@@ -539,6 +539,11 @@ window.reloadPixhStore = loadCatalog;
 // Keep immersive fullscreen on app launch
 Plugins.StatusBar?.hide?.().catch?.(() => {});
 applyMode(localStorage.getItem("pixh_mode") || "auto");
-loadCatalog(true);
+const cachedCatalog = JSON.parse(localStorage.getItem("pixh_cached_catalog") || "null");
+if (cachedCatalog) {
+  lastCatalogHash = JSON.stringify(cachedCatalog);
+  applyCatalog(cachedCatalog);
+}
+loadCatalog(!cachedCatalog);
 loadPlayStats();
 initPushNotifications();
