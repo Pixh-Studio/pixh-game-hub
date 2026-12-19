@@ -1,11 +1,13 @@
 window.PIXH_CONFIG = {
   LIBRARY_URL: "https://pixh-game-hub.pixhstudio.workers.dev",
+  STATS_API_URL: "https://pixh-push-api.pixhstudio.workers.dev",
   APP_BUILD: 4
 };
 
 const Plugins = window.Capacitor?.Plugins || {};
 const systemLightQuery = window.matchMedia("(prefers-color-scheme: light)");
 let storeData = null;
+let playStats = { totalPlays: 0, games: {} };
 let lastCatalogHash = "";
 let activeTag = "All";
 let searchQuery = "";
@@ -18,6 +20,13 @@ let pendingDeepLinkGameId = "";
 
 const el = (id) => document.getElementById(id);
 const esc = (s = "") => { const d = document.createElement("div"); d.textContent = String(s); return d.innerHTML; };
+
+function formatPlays(n = 0) {
+  const num = Number(n || 0);
+  if (num >= 1000000) return `${(num / 1000000).toFixed(1).replace(/\.0$/, "")}M`;
+  if (num >= 1000) return `${(num / 1000).toFixed(1).replace(/\.0$/, "")}k`;
+  return String(num);
+}
 
 function resolveMediaUrl(url = "") {
   const clean = String(url).trim();
@@ -151,6 +160,30 @@ function tryOpenPendingGame() {
   }
 }
 
+async function loadPlayStats() {
+  try {
+    const res = await fetch(`${window.PIXH_CONFIG.STATS_API_URL}/stats?t=${Date.now()}`, { cache: "no-store" });
+    if (!res.ok) return;
+    const data = await res.json();
+    if (data?.ok) {
+      playStats = { totalPlays: Number(data.totalPlays || 0), games: data.games || {} };
+      if (storeData) renderGames();
+    }
+  } catch {}
+}
+
+function trackGamePlay(gameId) {
+  if (!gameId) return;
+  playStats.games[gameId] = Number(playStats.games[gameId] || 0) + 1;
+  playStats.totalPlays = Number(playStats.totalPlays || 0) + 1;
+  renderGames();
+  fetch(`${window.PIXH_CONFIG.STATS_API_URL}/play`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ gameId })
+  }).catch(() => {});
+}
+
 function applyCatalog(data) {
   storeData = data;
   window.PIXH_DATA = data;
@@ -274,6 +307,17 @@ function renderGames() {
     return matchTag && matchSearch;
   });
 
+  // Identify #1 most played live game
+  let topGameId = "";
+  let topPlays = 0;
+  (storeData.games || []).forEach((g) => {
+    const c = Number(playStats.games?.[g.id] || 0);
+    if (g.status === "live" && c > topPlays) {
+      topPlays = c;
+      topGameId = g.id;
+    }
+  });
+
   const grid = el("game-grid");
   grid.innerHTML = "";
   el("game-count").textContent = `${list.length} ${list.length === 1 ? "game" : "games"}`;
@@ -287,6 +331,7 @@ function renderGames() {
 
   list.forEach((game) => {
     const isLive = game.status === "live" && !!game.path;
+    const plays = Number(playStats.games?.[game.id] || 0);
     const card = document.createElement("article");
     card.className = `card glass${isLive ? "" : " soon"}`;
 
@@ -298,11 +343,16 @@ function renderGames() {
       : `<div class="card-poster-fallback">${isIconUrl ? `<img src="${esc(resolveMediaUrl(iconVal))}" alt="" />` : esc(iconVal)}</div>`;
 
     const badgeType = game.badge ?? (game.new ? "new" : "");
-    const badgeHtml = badgeLabels[badgeType]
+    let badgeHtml = badgeLabels[badgeType]
       ? `<span class="badge-new badge-type-${badgeType}">${badgeLabels[badgeType]}</span>`
       : "";
+    if (!badgeHtml && isLive && game.id === topGameId && topPlays > 0) {
+      badgeHtml = `<span class="badge-new badge-type-new">🔥 MOST PLAYED</span>`;
+    }
 
-    const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
+    const baseTags = (game.tags || []).slice(0, isLive && plays > 0 ? 2 : 3);
+    const tagsHtml = baseTags.map((t) => `<span class="tag">${esc(t)}</span>`).join("") +
+      (isLive && plays > 0 ? `<span class="tag">▶ ${esc(formatPlays(plays))}</span>` : "");
 
     card.innerHTML = `
       <div class="card-poster">
@@ -327,6 +377,7 @@ function renderGames() {
 }
 
 async function openGame(game) {
+  trackGamePlay(game.id);
   showGameSplash(3500);
   const v = storeData?.updatedAt || Date.now();
   const sep = String(game.path).includes("?") ? "&" : "?";
@@ -424,16 +475,23 @@ Plugins.App?.addListener("backButton", () => {
   }
 });
 
-// Automatic silent refresh for minor updates, Android app resume & new APK notifications
+// Automatic silent refresh for minor updates, Android app resume & play counts
 Plugins.App?.addListener("appStateChange", ({ isActive }) => {
-  if (isActive) loadCatalog(false);
+  if (isActive) {
+    loadCatalog(false);
+    loadPlayStats();
+  }
 });
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible") loadCatalog(false);
+  if (document.visibilityState === "visible") {
+    loadCatalog(false);
+    loadPlayStats();
+  }
 });
 setInterval(() => {
   if (document.visibilityState === "visible" && el("player").classList.contains("hidden")) {
     loadCatalog(false);
+    loadPlayStats();
   }
 }, 45000);
 
@@ -484,4 +542,5 @@ window.reloadPixhStore = loadCatalog;
 Plugins.StatusBar?.hide?.().catch?.(() => {});
 applyMode(localStorage.getItem("pixh_mode") || "auto");
 loadCatalog(true);
+loadPlayStats();
 initPushNotifications();
