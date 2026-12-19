@@ -399,6 +399,7 @@ async function closeGame() {
   el("player").classList.add("hidden");
   el("game-frame").src = "about:blank";
   el("back-toast").classList.add("hidden");
+  hideGameOverShareToast();
   resetEdgeExit();
   try {
     await Plugins.StatusBar?.hide();
@@ -786,13 +787,26 @@ function renderLeaderboard(entries) {
 
   const myIdx = entries.findIndex((x) => x.playerId === myId);
   const me = entries[myIdx];
+  lbCurrentMyRank = myIdx >= 0 ? myIdx + 1 : 0;
+  lbCurrentMyScore = me ? Number(me.score || 0) : Number(localStorage.getItem(`pixh_pb_${lbActiveGameId}`) || 0);
   if (myRankEl) myRankEl.textContent = myIdx >= 0 ? `#${myIdx + 1}` : "#—";
   if (myScoreEl) myScoreEl.textContent = me ? Number(me.score || 0).toLocaleString() : "0";
+  ensureLbShareButton();
 }
 
 async function submitGameScore(gameId, rawScore) {
   const score = Math.floor(Number(rawScore));
   if (!gameId || !Number.isFinite(score) || score <= 0) return;
+
+  const pbKey = `pixh_pb_${gameId}`;
+  const rankKey = `pixh_rank_${gameId}`;
+  const prevBest = Number(localStorage.getItem(pbKey) || 0);
+  const prevRank = Number(localStorage.getItem(rankKey) || 0);
+  const isNewBest = score > prevBest;
+  if (isNewBest) localStorage.setItem(pbKey, String(score));
+
+  let newRank = prevRank;
+  let climbed = false;
   try {
     const res = await fetch(`${window.PIXH_CONFIG.STATS_API_URL}/score`, {
       method: "POST",
@@ -806,10 +820,31 @@ async function submitGameScore(gameId, rawScore) {
       })
     });
     const data = await res.json();
-    if (data?.ok && lbActiveGameId === gameId && el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden")) {
-      renderLeaderboard(Array.isArray(data.entries) ? data.entries : []);
+    const entries = Array.isArray(data?.entries) ? data.entries : [];
+    if (data?.ok && entries.length) {
+      const myId = getPixhPlayerId();
+      const idx = entries.findIndex((x) => x.playerId === myId);
+      if (idx >= 0) {
+        newRank = idx + 1;
+        climbed = prevRank === 0 || newRank < prevRank;
+        localStorage.setItem(rankKey, String(newRank));
+      }
+      if (lbActiveGameId === gameId && el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden")) {
+        renderLeaderboard(entries);
+      }
     }
   } catch {}
+
+  if (climbed || isNewBest) {
+    showGameOverShareToast({
+      gameId,
+      score: Math.max(score, prevBest),
+      rank: newRank,
+      prevRank,
+      climbed,
+      isNewBest
+    });
+  }
 }
 
 window.addEventListener("message", (event) => {
@@ -847,6 +882,700 @@ lbQuery("lb-edit-name", "#lb-edit-tag, #btn-edit-tag, [id*='edit']")?.addEventLi
   if (myNameEl) myNameEl.textContent = cleaned;
   updateMyAvatarButton();
 });
+
+
+// === Bulletproof Shareable Rank Card Engine + Game-Over Milestone Toast ===
+let lbCurrentMyRank = 0;
+let lbCurrentMyScore = 0;
+let milestoneToastTimer = null;
+let shareCardState = { gameId: "", rank: 0, score: 0, style: "story" };
+
+const SHARE_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`;
+
+function ensureLbShareButton() {
+  const editBtn = lbQuery("lb-edit-name", "#lb-edit-tag, #btn-edit-tag, [id*='edit']");
+  const dock = editBtn?.parentElement || lbQuery("lb-my-dock", ".lb-my-dock, .lb-me-bar");
+  if (!dock) return;
+  let btn = document.getElementById("lb-share-rank-btn");
+  if (!btn) {
+    btn = document.createElement("button");
+    btn.id = "lb-share-rank-btn";
+    btn.type = "button";
+    btn.className = "lb-share-btn";
+    btn.innerHTML = `${SHARE_ICON_SVG}<span>Share</span>`;
+    btn.addEventListener("click", () => {
+      vibrate(12);
+      openRankShareModal({
+        gameId: lbActiveGameId,
+        rank: lbCurrentMyRank,
+        score: lbCurrentMyScore
+      });
+    });
+    dock.appendChild(btn);
+  }
+  btn.disabled = lbCurrentMyScore <= 0 && lbCurrentMyRank <= 0;
+  btn.style.opacity = btn.disabled ? "0.5" : "1";
+}
+
+function hideGameOverShareToast() {
+  clearTimeout(milestoneToastTimer);
+  const t = document.getElementById("pixh-milestone-toast");
+  if (t) t.remove();
+}
+
+function showGameOverShareToast({ gameId, score, rank, prevRank, climbed, isNewBest }) {
+  hideGameOverShareToast();
+  const game = (storeData?.games || []).find((g) => g.id === gameId);
+  const title = game?.title || "PIXH Game";
+  const badge = climbed
+    ? (prevRank > 0 ? `RANK UP · #${prevRank} → #${rank}` : `TOP 50 · #${rank}`)
+    : "NEW HIGH SCORE";
+  const headline = climbed ? "You climbed the Leaderboard!" : "Beat your Personal Best!";
+
+  const toast = document.createElement("div");
+  toast.id = "pixh-milestone-toast";
+  toast.className = "pixh-milestone-toast";
+  toast.innerHTML = `
+    <div class="pixh-mt-info">
+      <span class="pixh-mt-badge">${esc(badge)}</span>
+      <div class="pixh-mt-title">${esc(headline)}</div>
+      <div class="pixh-mt-sub">${Number(score || 0).toLocaleString()} pts in ${esc(title)}</div>
+    </div>
+    <div class="pixh-mt-btns">
+      <button type="button" class="pixh-mt-share">${SHARE_ICON_SVG}<span>Share</span></button>
+      <button type="button" class="pixh-mt-close" aria-label="Dismiss">✕</button>
+    </div>
+  `;
+  toast.querySelector(".pixh-mt-share").onclick = () => {
+    vibrate(12);
+    hideGameOverShareToast();
+    openRankShareModal({ gameId, rank, score });
+  };
+  toast.querySelector(".pixh-mt-close").onclick = hideGameOverShareToast;
+  document.body.appendChild(toast);
+  milestoneToastTimer = setTimeout(hideGameOverShareToast, 8500);
+}
+
+function loadCorsSafeImage(url) {
+  return new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const finish = (img) => resolve(img);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => finish(img);
+    img.onerror = async () => {
+      try {
+        const r = await fetch(url, { mode: "cors" });
+        if (!r.ok) return finish(null);
+        const blobUrl = URL.createObjectURL(await r.blob());
+        const i2 = new Image();
+        i2.onload = () => { URL.revokeObjectURL(blobUrl); finish(i2); };
+        i2.onerror = () => { URL.revokeObjectURL(blobUrl); finish(null); };
+        i2.src = blobUrl;
+      } catch {
+        finish(null);
+      }
+    };
+    img.src = url;
+  });
+}
+
+function contrastInkRgb(rgb) {
+  const lum = (0.299 * rgb[0] + 0.587 * rgb[1] + 0.114 * rgb[2]) / 255;
+  return lum > 0.58 ? "#090c16" : "#ffffff";
+}
+
+function sampleBannerPalette(img) {
+  const fallback = {
+    rgbDom: "rgb(14,165,233)",
+    rgbVib: "rgb(56,189,248)",
+    vibInk: "#090c16",
+    rgbDeep: "rgb(9,18,36)",
+    rgbMid: "rgb(15,38,72)",
+    rgbBright: "rgb(125,211,252)",
+    orbDom: "rgba(14,165,233,0.68)",
+    orbVib: "rgba(56,189,248,0.62)",
+    orbAvg: "rgba(99,102,241,0.48)"
+  };
+  if (!img) return fallback;
+  try {
+    const sc = document.createElement("canvas");
+    sc.width = 36;
+    sc.height = 20;
+    const sctx = sc.getContext("2d");
+    sctx.drawImage(img, 0, 0, 36, 20);
+    const data = sctx.getImageData(0, 0, 36, 20).data;
+
+    const buckets = new Map();
+    let bestVib = [56, 189, 248];
+    let bestVibScore = -1;
+    let avgR = 0, avgG = 0, avgB = 0, count = 0;
+
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i + 3] < 40) continue;
+      const r = data[i], g = data[i + 1], b = data[i + 2];
+      avgR += r; avgG += g; avgB += b; count++;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const sat = max === 0 ? 0 : (max - min) / max;
+      const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+
+      const qr = (r >> 4) << 4, qg = (g >> 4) << 4, qb = (b >> 4) << 4;
+      const key = `${qr},${qg},${qb}`;
+      buckets.set(key, (buckets.get(key) || 0) + (1 + sat * 1.5));
+
+      if (lum > 0.2 && lum < 0.86) {
+        const vScore = sat * sat * (1 - Math.abs(lum - 0.55));
+        if (vScore > bestVibScore) { bestVibScore = vScore; bestVib = [r, g, b]; }
+      }
+    }
+    if (!count) return fallback;
+
+    let domKey = "30,41,59", domW = -1;
+    for (const [k, w] of buckets.entries()) {
+      if (w > domW) { domW = w; domKey = k; }
+    }
+    const dom = domKey.split(",").map(Number);
+    const avg = [Math.round(avgR / count), Math.round(avgG / count), Math.round(avgB / count)];
+    const clamp = (n) => Math.max(0, Math.min(255, Math.round(n)));
+    const rgb = (a) => `rgb(${a[0]},${a[1]},${a[2]})`;
+    const rgba = (a, al) => `rgba(${a[0]},${a[1]},${a[2]},${al})`;
+    const darken = (a, f) => [clamp(a[0] * f), clamp(a[1] * f), clamp(a[2] * f)];
+    const lighten = (a, f) => [clamp(a[0] + (255 - a[0]) * f), clamp(a[1] + (255 - a[1]) * f), clamp(a[2] + (255 - a[2]) * f)];
+
+    return {
+      rgbDom: rgb(dom),
+      rgbVib: rgb(bestVib),
+      vibInk: contrastInkRgb(bestVib),
+      rgbDeep: rgb(darken(dom, 0.34)),
+      rgbMid: rgb(darken(dom, 0.7)),
+      rgbBright: rgb(lighten(bestVib, 0.28)),
+      orbDom: rgba(dom, 0.72),
+      orbVib: rgba(bestVib, 0.65),
+      orbAvg: rgba(avg, 0.52)
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function cardRoundRect(c, x, y, w, h, r) {
+  c.beginPath();
+  c.moveTo(x + r, y);
+  c.lineTo(x + w - r, y);
+  c.quadraticCurveTo(x + w, y, x + w, y + r);
+  c.lineTo(x + w, y + h - r);
+  c.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  c.lineTo(x + r, y + h);
+  c.quadraticCurveTo(x, y + h, x, y + h - r);
+  c.lineTo(x, y + r);
+  c.quadraticCurveTo(x, y, x + r, y);
+  c.closePath();
+}
+
+function cardFitText(c, text, x, y, maxW, maxSize, minSize, weight = 900, align = "left") {
+  c.save();
+  let size = maxSize;
+  while (size > minSize) {
+    c.font = `${weight} ${size}px system-ui, sans-serif`;
+    if (c.measureText(text).width <= maxW) break;
+    size -= 2;
+  }
+  c.font = `${weight} ${size}px system-ui, sans-serif`;
+  c.textAlign = align;
+  c.fillText(text, x, y, maxW);
+  c.restore();
+}
+
+function cardTrackedText(c, text, x, y, tracking, align = "left") {
+  let totalW = 0;
+  for (let i = 0; i < text.length; i++) {
+    totalW += c.measureText(text[i]).width + (i < text.length - 1 ? tracking : 0);
+  }
+  let cx = align === "center" ? x - totalW / 2 : (align === "right" ? x - totalW : x);
+  c.save();
+  c.textAlign = "left";
+  for (let i = 0; i < text.length; i++) {
+    c.fillText(text[i], cx, y);
+    cx += c.measureText(text[i]).width + tracking;
+  }
+  c.restore();
+}
+
+function cardDrawPixhWordmark(c, x, y, height, color) {
+  const s = height / 72;
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  c.fillStyle = color;
+  c.fill(new Path2D("M 0 0 H 40 A 22 22 0 0 1 40 44 H 12 V 72 H 0 V 32 H 40 A 10 10 0 0 0 40 12 H 0 Z"));
+  c.fillRect(84, 0, 12, 72);
+  c.fill(new Path2D("M 118 0 H 133 L 184 72 H 169 Z"));
+  c.fill(new Path2D("M 118 72 H 133 L 154 42 L 146.5 31.5 Z"));
+  c.fill(new Path2D("M 169 0 H 184 L 164 28 L 156.5 17.5 Z"));
+  c.fillRect(206, 0, 12, 72);
+  c.fillRect(256, 0, 12, 72);
+  c.fillRect(206, 30, 62, 12);
+  c.restore();
+  return 268 * s;
+}
+
+function cardDrawHeader(c, x, y, height, pal) {
+  const wordW = 268 * (height / 72);
+  const gap = Math.round(height * 0.45);
+  const divW = Math.max(2.5, height * 0.08);
+  const fontSize = Math.round(height * 0.62);
+  const tracking = Math.round(fontSize * 0.22);
+
+  cardDrawPixhWordmark(c, x, y, height, "#ffffff");
+  const divX = x + wordW + gap;
+  c.fillStyle = "rgba(255, 255, 255, 0.36)";
+  c.fillRect(divX, y + height * 0.1, divW, height * 0.8);
+
+  c.save();
+  c.font = `800 ${fontSize}px system-ui, sans-serif`;
+  c.fillStyle = pal.rgbBright;
+  c.textBaseline = "middle";
+  cardTrackedText(c, "GAMES", divX + divW + gap, y + height / 2 + 1, tracking, "left");
+  c.restore();
+}
+
+function cardDrawGlassGamePill(c, text, x, y, align, fontSize, pal, maxW = 540) {
+  c.save();
+  const upper = String(text || "PIXH GAME").toUpperCase();
+  let fs = fontSize;
+  while (fs > 16) {
+    c.font = `900 ${fs}px system-ui, sans-serif`;
+    if (c.measureText(upper).width + fs * 1.9 <= maxW) break;
+    fs -= 2;
+  }
+  c.font = `900 ${fs}px system-ui, sans-serif`;
+  const tw = c.measureText(upper).width;
+  const padX = Math.round(fs * 0.95);
+  const h = Math.round(fs * 1.9);
+  const w = tw + padX * 2;
+  const px = align === "center" ? x - w / 2 : x;
+  const py = y - h / 2;
+
+  cardRoundRect(c, px, py, w, h, h / 2);
+  const g = c.createLinearGradient(px, py, px, py + h);
+  g.addColorStop(0, "rgba(255, 255, 255, 0.30)");
+  g.addColorStop(0.5, "rgba(255, 255, 255, 0.14)");
+  g.addColorStop(1, "rgba(255, 255, 255, 0.08)");
+  c.fillStyle = g;
+  c.shadowColor = pal.orbVib;
+  c.shadowBlur = 22;
+  c.fill();
+
+  c.shadowBlur = 0;
+  c.lineWidth = 2.5;
+  c.strokeStyle = "rgba(255, 255, 255, 0.62)";
+  c.stroke();
+
+  c.beginPath();
+  c.moveTo(px + h * 0.5, py + 2);
+  c.lineTo(px + w - h * 0.5, py + 2);
+  c.strokeStyle = "rgba(255, 255, 255, 0.78)";
+  c.lineWidth = 1.5;
+  c.stroke();
+
+  c.fillStyle = "#ffffff";
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.shadowColor = "rgba(0, 0, 0, 0.35)";
+  c.shadowBlur = 8;
+  c.fillText(upper, px + w / 2, py + h / 2 + 1);
+  c.restore();
+}
+
+function cardDrawAvatar(c, cx, cy, r, ringColor, tag, pal, avatarImg) {
+  c.save();
+  c.shadowColor = ringColor;
+  c.shadowBlur = 22;
+  c.beginPath();
+  c.arc(cx, cy, r + 5, 0, Math.PI * 2);
+  c.fillStyle = ringColor;
+  c.fill();
+  c.restore();
+
+  c.save();
+  c.beginPath();
+  c.arc(cx, cy, r, 0, Math.PI * 2);
+  c.clip();
+  if (avatarImg) {
+    const scale = Math.max((r * 2) / avatarImg.width, (r * 2) / avatarImg.height);
+    const dw = avatarImg.width * scale, dh = avatarImg.height * scale;
+    c.drawImage(avatarImg, cx - dw / 2, cy - dh / 2, dw, dh);
+  } else {
+    const grad = c.createLinearGradient(cx - r, cy - r, cx + r, cy + r);
+    grad.addColorStop(0, pal.rgbVib);
+    grad.addColorStop(1, pal.rgbDeep);
+    c.fillStyle = grad;
+    c.fillRect(cx - r, cy - r, r * 2, r * 2);
+    c.fillStyle = "#ffffff";
+    c.font = `900 ${Math.round(r * 0.92)}px system-ui, sans-serif`;
+    c.textAlign = "center";
+    c.textBaseline = "middle";
+    c.fillText((tag || "P").trim()[0].toUpperCase(), cx, cy + 3);
+  }
+  c.restore();
+}
+
+function cardDrawCharacter(c, img, cx, cy, maxSize, pal, isFullBannerFallback = false) {
+  const halo = c.createRadialGradient(cx, cy, maxSize * 0.08, cx, cy, maxSize * 0.65);
+  halo.addColorStop(0, pal.orbVib);
+  halo.addColorStop(0.55, pal.orbDom);
+  halo.addColorStop(1, "rgba(0,0,0,0)");
+  c.fillStyle = halo;
+  c.beginPath();
+  c.arc(cx, cy, maxSize * 0.65, 0, Math.PI * 2);
+  c.fill();
+
+  if (!img) return;
+  if (isFullBannerFallback) {
+    // Graceful circular spotlight if a future game doesn't have a transparent characterImg yet
+    const r = maxSize * 0.44;
+    c.save();
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.clip();
+    const scale = Math.max((r * 2) / img.width, (r * 2) / img.height);
+    const dw = img.width * scale, dh = img.height * scale;
+    c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+    c.restore();
+    c.beginPath();
+    c.arc(cx, cy, r, 0, Math.PI * 2);
+    c.lineWidth = 6;
+    c.strokeStyle = "rgba(255,255,255,0.62)";
+    c.stroke();
+    return;
+  }
+
+  const scale = Math.min(maxSize / img.width, maxSize / img.height);
+  const dw = img.width * scale;
+  const dh = img.height * scale;
+  c.save();
+  c.shadowColor = "rgba(0, 0, 0, 0.42)";
+  c.shadowBlur = 32;
+  c.shadowOffsetY = 16;
+  c.drawImage(img, cx - dw / 2, cy - dh / 2, dw, dh);
+  c.restore();
+}
+
+async function resolveGameCardAssets(game) {
+  const bannerUrl = game?.banner ? resolveMediaUrl(game.banner) : "";
+  const explicitChar = game?.characterImg ? resolveMediaUrl(game.characterImg) : "";
+  const idSlug = String(game?.id || "").toLowerCase();
+  const autoCharCandidates = [explicitChar];
+  if (idSlug) {
+    autoCharCandidates.push(resolveMediaUrl(`assets/characters/${idSlug}.png`));
+    if (idSlug.includes("penguin")) autoCharCandidates.push(resolveMediaUrl("assets/characters/penguin_character.png"));
+    if (idSlug.includes("aura")) autoCharCandidates.push(resolveMediaUrl("assets/characters/aura_character.png"));
+  }
+
+  const bannerImg = await loadCorsSafeImage(bannerUrl);
+  let charImg = null;
+  for (const url of autoCharCandidates) {
+    if (!url) continue;
+    charImg = await loadCorsSafeImage(url);
+    if (charImg) break;
+  }
+  const avatarSrc = getPixhPlayerAvatar();
+  const avatarImg = avatarSrc ? await loadCorsSafeImage(avatarSrc) : null;
+  const isFallback = !charImg && !!bannerImg;
+  const pal = sampleBannerPalette(bannerImg || charImg);
+  return { charImg: charImg || bannerImg, isFallback, avatarImg, pal };
+}
+
+async function renderShareCardCanvas(canvas, { gameId, rank, score, style = "story" }) {
+  const game = (storeData?.games || []).find((g) => g.id === gameId) || { id: gameId, title: "PIXH Game" };
+  const title = game.title || "PIXH Game";
+  const tag = getPixhPlayerName();
+  const isRanked = Number(rank) > 0;
+  const scoreStr = Number(score || 0).toLocaleString();
+  const { charImg, isFallback, avatarImg, pal } = await resolveGameCardAssets(game);
+
+  const rp = !isRanked
+    ? { main: pal.rgbVib, ink: pal.vibInk, label: "NEW PERSONAL BEST" }
+    : (rank === 1
+      ? { main: "#fbbf24", ink: "#1c1006", label: "CHAMPION · #1" }
+      : (rank === 2
+        ? { main: "#e2e8f0", ink: "#0f172a", label: "RUNNER-UP · #2" }
+        : { main: pal.rgbVib, ink: pal.vibInk, label: `GLOBAL TOP 50 · #${rank}` }));
+
+  const isStory = style === "story";
+  const W = 1080;
+  const H = isStory ? 1920 : 1080;
+  canvas.width = W;
+  canvas.height = H;
+  const c = canvas.getContext("2d");
+
+  // Adaptive game-color background
+  const bg = c.createLinearGradient(0, 0, W * 0.35, H);
+  bg.addColorStop(0, pal.rgbDeep);
+  bg.addColorStop(0.5, pal.rgbMid);
+  bg.addColorStop(1, pal.rgbDeep);
+  c.fillStyle = bg;
+  c.fillRect(0, 0, W, H);
+
+  [[W * 0.16, H * 0.16, W * 0.60, pal.orbDom], [W * 0.84, H * 0.32, W * 0.56, pal.orbVib], [W * 0.48, H * 0.88, W * 0.62, pal.orbAvg]].forEach(([ox, oy, or, col]) => {
+    const og = c.createRadialGradient(ox, oy, 10, ox, oy, or);
+    og.addColorStop(0, col);
+    og.addColorStop(1, "rgba(0,0,0,0)");
+    c.fillStyle = og;
+    c.fillRect(0, 0, W, H);
+  });
+
+  c.save();
+  c.strokeStyle = "rgba(255,255,255,0.045)";
+  c.lineWidth = 2;
+  for (let i = -H; i < W + H; i += 96) {
+    c.beginPath(); c.moveTo(i, 0); c.lineTo(i - H * 0.45, H); c.stroke();
+  }
+  c.restore();
+
+  if (style === "glass") {
+    c.save();
+    cardRoundRect(c, 56, 56, W - 112, H - 112, 54);
+    c.fillStyle = "rgba(9, 12, 22, 0.28)";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = "rgba(255, 255, 255, 0.40)";
+    c.stroke();
+    c.restore();
+
+    cardDrawHeader(c, 114, 115, 36, pal);
+    cardRoundRect(c, W - 404, 108, 290, 50, 25);
+    c.fillStyle = rp.main;
+    c.fill();
+    c.fillStyle = rp.ink;
+    c.textBaseline = "middle";
+    cardFitText(c, rp.label, W - 259, 134, 256, 21, 15, 900, "center");
+
+    cardDrawCharacter(c, charImg, 785, 410, 390, pal, isFallback);
+    cardDrawAvatar(c, 194, 314, 74, rp.main, tag, pal, avatarImg);
+    cardDrawGlassGamePill(c, title, 114, 448, "left", 23, pal, 450);
+
+    c.textBaseline = "alphabetic";
+    c.fillStyle = "#ffffff";
+    cardFitText(c, tag, 114, 548, 450, 54, 30, 900, "left");
+
+    cardRoundRect(c, 114, 646, W - 228, 214, 38);
+    c.fillStyle = "rgba(9, 12, 22, 0.56)";
+    c.fill();
+    c.lineWidth = 2.5;
+    c.strokeStyle = pal.orbVib;
+    c.stroke();
+
+    if (isRanked) {
+      c.fillStyle = "rgba(255,255,255,0.72)";
+      c.font = "800 22px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillText("GLOBAL RANK", 325, 714);
+      c.fillStyle = rp.main;
+      cardFitText(c, `#${rank}`, 325, 812, 340, 84, 52, 900, "center");
+
+      c.fillStyle = "rgba(255,255,255,0.2)";
+      c.fillRect(W / 2 - 1, 690, 2, 126);
+
+      c.fillStyle = "rgba(255,255,255,0.72)";
+      c.font = "800 22px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillText("HIGH SCORE", 755, 714);
+      c.fillStyle = "#ffffff";
+      cardFitText(c, scoreStr, 755, 812, 370, 84, 44, 900, "center");
+    } else {
+      c.fillStyle = "rgba(255,255,255,0.72)";
+      c.font = "800 24px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.fillText("NEW HIGH SCORE", W / 2, 712);
+      c.fillStyle = pal.rgbBright;
+      cardFitText(c, scoreStr, W / 2, 818, 760, 96, 52, 900, "center");
+    }
+
+    c.fillStyle = "rgba(255,255,255,0.86)";
+    c.font = "700 24px system-ui, sans-serif";
+    c.textAlign = "center";
+    c.fillText("Beat my score on PIXH Games", W / 2, 948);
+
+  } else if (style === "poster") {
+    if (isRanked) {
+      c.fillStyle = "rgba(255,255,255,0.08)";
+      c.font = "900 370px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "alphabetic";
+      c.fillText(`#${rank}`, W / 2, 488);
+    }
+
+    cardDrawCharacter(c, charImg, W / 2, 326, 415, pal, isFallback);
+    cardDrawGlassGamePill(c, title, W / 2, 588, "center", 25, pal, 680);
+    cardDrawHeader(c, 74, 73, 36, pal);
+
+    cardRoundRect(c, W - 364, 66, 290, 50, 25);
+    c.fillStyle = rp.main;
+    c.fill();
+    c.fillStyle = rp.ink;
+    c.textBaseline = "middle";
+    cardFitText(c, rp.label, W - 219, 92, 256, 21, 15, 900, "center");
+
+    cardRoundRect(c, 64, 662, W - 128, 338, 46);
+    c.fillStyle = "rgba(9, 12, 22, 0.70)";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = pal.rgbVib;
+    c.stroke();
+
+    cardDrawAvatar(c, 180, 780, 64, rp.main, tag, pal, avatarImg);
+
+    c.textBaseline = "alphabetic";
+    c.textAlign = "left";
+    c.fillStyle = "rgba(255,255,255,0.65)";
+    c.font = "800 21px system-ui, sans-serif";
+    c.fillText("PLAYER", 272, 754);
+
+    c.fillStyle = "#ffffff";
+    cardFitText(c, tag, 272, 814, 390, 48, 26, 900, "left");
+
+    c.textAlign = "right";
+    c.fillStyle = "rgba(255,255,255,0.68)";
+    c.font = "800 21px system-ui, sans-serif";
+    c.fillText("BEST SCORE", W - 114, 752);
+
+    c.fillStyle = pal.rgbBright;
+    cardFitText(c, scoreStr, W - 114, 822, 280, 72, 38, 900, "right");
+
+    c.fillStyle = "rgba(255,255,255,0.16)";
+    c.fillRect(114, 886, W - 228, 2);
+
+    c.textAlign = "center";
+    c.fillStyle = "rgba(255,255,255,0.88)";
+    c.font = "700 24px system-ui, sans-serif";
+    c.fillText("PLAY FREE ON PIXH GAMES", W / 2, 948);
+
+  } else {
+    // Story 9:16 (Stacked PIXH / GAMES)
+    const logoW = 268 * (52 / 72);
+    cardDrawPixhWordmark(c, (W - logoW) / 2, 118, 52, "#ffffff");
+    c.save();
+    c.fillStyle = pal.rgbBright;
+    c.font = "800 24px system-ui, sans-serif";
+    c.textBaseline = "top";
+    cardTrackedText(c, "GAMES", W / 2, 188, 12, "center");
+    c.restore();
+
+    cardDrawCharacter(c, charImg, W / 2, 570, 580, pal, isFallback);
+    cardDrawGlassGamePill(c, title, W / 2, 926, "center", 35, pal, 860);
+
+    cardRoundRect(c, 76, 1012, W - 152, 558, 54);
+    c.fillStyle = "rgba(9, 12, 22, 0.58)";
+    c.fill();
+    c.lineWidth = 3;
+    c.strokeStyle = pal.orbVib;
+    c.stroke();
+
+    cardRoundRect(c, (W - 430) / 2, 1060, 430, 64, 32);
+    c.fillStyle = rp.main;
+    c.fill();
+    c.fillStyle = rp.ink;
+    c.textBaseline = "middle";
+    cardFitText(c, rp.label, W / 2, 1093, 390, 27, 18, 900, "center");
+
+    cardDrawAvatar(c, 232, 1236, 66, rp.main, tag, pal, avatarImg);
+    c.textBaseline = "alphabetic";
+    c.fillStyle = "#ffffff";
+    cardFitText(c, tag, 328, 1254, 610, 54, 30, 900, "left");
+
+    cardRoundRect(c, 136, 1344, W - 272, 174, 36);
+    c.fillStyle = "rgba(255,255,255,0.08)";
+    c.fill();
+    c.textAlign = "center";
+    c.fillStyle = "rgba(255,255,255,0.72)";
+    c.font = "800 24px system-ui, sans-serif";
+    c.fillText(isRanked ? "HIGH SCORE" : "NEW PERSONAL BEST", W / 2, 1396);
+    c.fillStyle = pal.rgbBright;
+    cardFitText(c, scoreStr, W / 2, 1492, 740, 98, 52, 900, "center");
+
+    cardRoundRect(c, 168, 1650, W - 336, 112, 56);
+    c.fillStyle = pal.rgbVib;
+    c.fill();
+    c.fillStyle = pal.vibInk;
+    c.textBaseline = "middle";
+    cardFitText(c, "CAN YOU BEAT MY SCORE?", W / 2, 1707, 680, 34, 22, 900, "center");
+  }
+}
+
+function ensureRankShareModal() {
+  let modal = document.getElementById("pixh-share-modal");
+  if (modal) return modal;
+  modal = document.createElement("div");
+  modal.id = "pixh-share-modal";
+  modal.className = "pixh-share-modal hidden";
+  modal.innerHTML = `
+    <div class="pixh-share-sheet glass">
+      <div class="pixh-share-head">
+        <h3>Share Rank Card</h3>
+        <button type="button" class="icon-btn glass-chip" id="pixh-share-close" aria-label="Close">✕</button>
+      </div>
+      <div class="pixh-share-seg" id="pixh-share-style-seg">
+        <button type="button" class="active" data-style="story">Story 9:16</button>
+        <button type="button" data-style="glass">Game Glass</button>
+        <button type="button" data-style="poster">Spotlight</button>
+      </div>
+      <div class="pixh-share-canvas-wrap">
+        <canvas id="pixh-share-canvas"></canvas>
+      </div>
+      <div class="pixh-share-actions">
+        <button type="button" class="secondary-btn" id="pixh-share-save">Save PNG</button>
+        <button type="button" class="primary-btn" id="pixh-share-native">${SHARE_ICON_SVG}<span>Share Card</span></button>
+      </div>
+    </div>
+  `;
+  modal.addEventListener("click", (e) => {
+    if (e.target === modal) modal.classList.add("hidden");
+  });
+  modal.querySelector("#pixh-share-close").onclick = () => modal.classList.add("hidden");
+  modal.querySelectorAll("#pixh-share-style-seg button").forEach((b) => {
+    b.onclick = () => {
+      modal.querySelectorAll("#pixh-share-style-seg button").forEach((x) => x.classList.remove("active"));
+      b.classList.add("active");
+      shareCardState.style = b.dataset.style;
+      renderShareCardCanvas(modal.querySelector("#pixh-share-canvas"), shareCardState);
+    };
+  });
+  modal.querySelector("#pixh-share-save").onclick = () => {
+    const cv = modal.querySelector("#pixh-share-canvas");
+    const a = document.createElement("a");
+    a.download = `pixh-${shareCardState.gameId || "rank"}-${shareCardState.style}.png`;
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  };
+  modal.querySelector("#pixh-share-native").onclick = async () => {
+    const cv = modal.querySelector("#pixh-share-canvas");
+    const game = (storeData?.games || []).find((g) => g.id === shareCardState.gameId);
+    const shareText = `I scored ${Number(shareCardState.score || 0).toLocaleString()} in ${game?.title || "PIXH Games"}! Can you beat me?`;
+    try {
+      const blob = await new Promise((res) => cv.toBlob(res, "image/png"));
+      const file = new File([blob], `pixh-rank-${shareCardState.style}.png`, { type: "image/png" });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ title: "PIXH Games Rank Card", text: shareText, files: [file] });
+        return;
+      }
+    } catch {}
+    // Clean fallback: download PNG if native file share isn't supported
+    const a = document.createElement("a");
+    a.download = `pixh-${shareCardState.gameId || "rank"}-${shareCardState.style}.png`;
+    a.href = cv.toDataURL("image/png");
+    a.click();
+  };
+  document.body.appendChild(modal);
+  return modal;
+}
+
+function openRankShareModal({ gameId, rank, score }) {
+  shareCardState = { ...shareCardState, gameId, rank: Number(rank || 0), score: Number(score || 0) };
+  const modal = ensureRankShareModal();
+  modal.classList.remove("hidden");
+  renderShareCardCanvas(modal.querySelector("#pixh-share-canvas"), shareCardState);
+}
 
 // === Custom PIXH-Logo-Inspired Geometric Mini Clock (Top-Left Notch Ear) ===
 const PIXH_CLOCK_GLYPHS = {
