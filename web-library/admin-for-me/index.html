@@ -1218,6 +1218,25 @@
     }
     .color-pick-box span { font-size: 11.5px; font-weight: 800; color: #334155; }
 
+  
+    /* Leaderboard Moderation Card */
+    .lb-mod-list { display: flex; flex-direction: column; gap: 7px; max-height: 260px; overflow-y: auto; }
+    .lb-mod-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 13px;
+      background: #fff7f8; border: 1px solid rgba(244, 63, 94, 0.12);
+      font-size: 12.5px;
+    }
+    .lb-mod-left { display: flex; align-items: center; gap: 8px; min-width: 0; }
+    .lb-mod-rank { font-weight: 800; color: #e11d48; min-width: 24px; }
+    .lb-mod-name { font-weight: 800; color: #0f172a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .lb-mod-score { font-weight: 700; color: #475569; margin-left: auto; padding-right: 6px; font-variant-numeric: tabular-nums; }
+    .lb-mod-del {
+      border: none; background: rgba(225, 29, 72, 0.12); color: #be123c;
+      font-size: 11px; font-weight: 800; padding: 5px 9px; border-radius: 10px; cursor: pointer;
+    }
+    .lb-mod-del:hover { background: #e11d48; color: #ffffff; }
+
   </style>
 </head>
 <body>
@@ -1380,6 +1399,25 @@
             </div>
             <p class="status-note" id="stats-status"></p>
           </div>
+
+          <div class="control-card">
+            <div class="field-row">
+              <h2>Leaderboard Moderation</h2>
+              <button class="tool-btn" id="btn-refresh-lb" type="button" style="padding:4px 10px;">Refresh</button>
+            </div>
+            <div class="field">
+              <label for="lb-mod-game">Select Game</label>
+              <select id="lb-mod-game"></select>
+            </div>
+            <div class="lb-mod-list" id="lb-mod-list">
+              <p class="status-note">Loading leaderboard...</p>
+            </div>
+            <div style="display:flex;gap:8px;margin-top:4px;">
+              <button class="tool-btn danger" id="btn-reset-lb" type="button" style="flex:1;">Reset Selected Game Leaderboard</button>
+            </div>
+            <p class="status-note" id="lb-mod-status"></p>
+          </div>
+
           <div class="control-card">
             <div class="field-row">
               <h2>Store Games</h2>
@@ -2026,6 +2064,7 @@
       const heroSel = $("inp-hero-game");
       heroSel.innerHTML = "";
       catalog.games.forEach((g) => heroSel.add(new Option(g.title || g.id, g.id)));
+      if (window.syncPixhLbGames) window.syncPixhLbGames();
       heroSel.value = catalog.store.banner.gameId || catalog.games[0]?.id || "";
 
       const pushSel = $("inp-push-game");
@@ -2666,7 +2705,107 @@
       window.loadPixhLiveStats = loadLiveStats;
       loadLiveStats();
 
-      $("btn-reload").onclick = () => { loadLiveCatalog(); loadLiveStats(); };
+      // Leaderboard Moderation Logic
+      function syncLbGameSelect() {
+        const sel = $("lb-mod-game");
+        if (!sel) return;
+        const prev = sel.value;
+        const liveGames = (catalog.games || []).filter((g) => g.status === "live");
+        const list = liveGames.length ? liveGames : (catalog.games || []);
+        sel.innerHTML = "";
+        list.forEach((g) => sel.add(new Option(g.title || g.id, g.id)));
+        if (prev && list.some((g) => g.id === prev)) sel.value = prev;
+      }
+
+      async function loadLeaderboardMod() {
+        const sel = $("lb-mod-game");
+        const listEl = $("lb-mod-list");
+        const statusEl = $("lb-mod-status");
+        if (!sel || !listEl || !statusEl) return;
+        if (!sel.options.length) syncLbGameSelect();
+        const gameId = sel.value;
+        if (!gameId) {
+          listEl.innerHTML = `<p class="status-note">No games available yet.</p>`;
+          return;
+        }
+        statusEl.textContent = "Fetching Top 20...";
+        try {
+          const res = await fetch(`${getPushUrl()}/leaderboard?gameId=${encodeURIComponent(gameId)}&t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          const entries = Array.isArray(data.entries) ? data.entries.slice(0, 20) : [];
+          if (!entries.length) {
+            listEl.innerHTML = `<p class="status-note">No scores submitted for this game yet.</p>`;
+          } else {
+            listEl.innerHTML = "";
+            entries.forEach((item, i) => {
+              const row = document.createElement("div");
+              row.className = "lb-mod-row";
+              row.innerHTML = `
+                <div class="lb-mod-left">
+                  <span class="lb-mod-rank">#${i + 1}</span>
+                  <span class="lb-mod-name">${escPush(item.name || "Player")}</span>
+                </div>
+                <span class="lb-mod-score">${Number(item.score || 0).toLocaleString()}</span>
+                <button type="button" class="lb-mod-del">Remove</button>
+              `;
+              row.querySelector(".lb-mod-del").onclick = async () => {
+                const key = getPushKey();
+                if (!key) return showToast("Save your Admin Push Key in the Push tab first");
+                if (!confirm(`Remove ${item.name} (${item.score}) from leaderboard?`)) return;
+                try {
+                  const delRes = await fetch(`${getPushUrl()}/leaderboard/delete`, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json", "X-Admin-Key": key },
+                    body: JSON.stringify({ gameId, playerId: item.playerId })
+                  });
+                  const delData = await delRes.json().catch(() => ({}));
+                  if (!delRes.ok || !delData.ok) throw new Error(delData.error || `HTTP ${delRes.status}`);
+                  showToast(`Removed ${item.name}`);
+                  loadLeaderboardMod();
+                } catch (err) {
+                  showToast(`Remove failed: ${err.message}`);
+                }
+              };
+              listEl.appendChild(row);
+            });
+          }
+          statusEl.textContent = `Showing top ${entries.length} • Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        } catch (err) {
+          listEl.innerHTML = `<p class="status-note">Could not load leaderboard.</p>`;
+          statusEl.textContent = `Leaderboard unavailable: ${err.message}`;
+        }
+      }
+
+      $("lb-mod-game").onchange = loadLeaderboardMod;
+      $("btn-refresh-lb").onclick = loadLeaderboardMod;
+      $("btn-reset-lb").onclick = async () => {
+        const key = getPushKey();
+        if (!key) return showToast("Save your Admin Push Key in the Push tab first");
+        const gameId = $("lb-mod-game").value;
+        if (!gameId) return;
+        if (!confirm(`Reset ALL scores for "${gameId}"? This cannot be undone.`)) return;
+        try {
+          const res = await fetch(`${getPushUrl()}/leaderboard/reset`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "X-Admin-Key": key },
+            body: JSON.stringify({ gameId })
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          showToast(`Leaderboard reset for ${gameId}`);
+          loadLeaderboardMod();
+        } catch (err) {
+          showToast(`Reset failed: ${err.message}`);
+        }
+      };
+
+      window.syncPixhLbGames = syncLbGameSelect;
+      window.loadPixhLbMod = loadLeaderboardMod;
+      syncLbGameSelect();
+      loadLeaderboardMod();
+
+      $("btn-reload").onclick = () => { loadLiveCatalog(); loadLiveStats(); loadLeaderboardMod(); };
       $("btn-publish").onclick = publishCatalog;
     }
 
