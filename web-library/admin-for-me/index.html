@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#171b2e" />
+  <meta name="theme-color" content="#fff5f7" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-title" content="PIXH Admin" />
   <meta name="robots" content="noindex, nofollow" />
@@ -891,6 +891,306 @@
     .push-hist-item strong { color: #f8fafc; display: block; font-size: 12px; }
     .push-hist-time { color: #64748b; font-size: 10.5px; white-space: nowrap; }
 
+  
+    /* Live Play Analytics Card */
+    .stats-kpi-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stats-kpi {
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 13px;
+      padding: 9px 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .stats-kpi-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: #94a3b8;
+    }
+    .stats-kpi-val {
+      font-size: 16px;
+      font-weight: 800;
+      color: #f8fafc;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .stats-bar-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .stats-bar-row {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .stats-bar-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      gap: 8px;
+    }
+    .stats-bar-meta strong { color: #f8fafc; }
+    .stats-bar-track {
+      height: 7px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      overflow: hidden;
+    }
+    .stats-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #ff6b86, #38bdf8);
+      transition: width 0.35s ease;
+    }
+
+  
+    /* === LIGHT MODE + PIXH RED CLAYMORPHISM THEME === */
+    :root {
+      --studio-bg: #fff5f7;
+      --studio-panel: #fff9fa;
+      --studio-card: #ffffff;
+      --studio-well: #f7e9ec;
+      --studio-border: rgba(225, 29, 72, 0.12);
+      --studio-text: #18181b;
+      --studio-muted: #64535a;
+      --studio-accent: #e11d48;
+      --studio-accent-2: #be123c;
+      --studio-mint: #e11d48;
+      --studio-accent-soft: rgba(225, 29, 72, 0.12);
+      --studio-danger: #dc2626;
+      --studio-warn: #d97706;
+      --clay-card:
+        0 12px 28px rgba(159, 18, 57, 0.08),
+        0 2px 6px rgba(159, 18, 57, 0.05),
+        inset 0 2px 4px rgba(255, 255, 255, 0.95),
+        inset 0 -3px 8px rgba(225, 29, 72, 0.05);
+      --clay-pill:
+        0 5px 12px rgba(159, 18, 57, 0.09),
+        inset 0 2px 3px rgba(255, 255, 255, 0.92),
+        inset 0 -2px 5px rgba(225, 29, 72, 0.06);
+      --clay-well:
+        inset 3px 3px 7px rgba(159, 18, 57, 0.1),
+        inset -3px -3px 7px rgba(255, 255, 255, 0.9);
+      --clay-crimson:
+        0 7px 16px rgba(225, 29, 72, 0.34),
+        inset 2px 2px 5px rgba(255, 205, 214, 0.55),
+        inset -2px -3px 6px rgba(159, 18, 57, 0.45);
+      --clay-mint:
+        0 7px 16px rgba(225, 29, 72, 0.34),
+        inset 2px 2px 5px rgba(255, 205, 214, 0.55),
+        inset -2px -3px 6px rgba(159, 18, 57, 0.45);
+    }
+
+    html, body {
+      background:
+        radial-gradient(circle at 12% 10%, rgba(244, 63, 94, 0.13) 0%, transparent 42%),
+        radial-gradient(circle at 88% 86%, rgba(251, 113, 133, 0.14) 0%, transparent 45%),
+        linear-gradient(155deg, #fff8f9 0%, #fff1f3 55%, #ffe9ee 100%) !important;
+      color: var(--studio-text) !important;
+    }
+
+    .studio-header {
+      background: linear-gradient(180deg, #ffffff 0%, #fff6f8 100%) !important;
+      border-bottom: 1px solid rgba(225, 29, 72, 0.12) !important;
+      box-shadow:
+        0 8px 22px rgba(159, 18, 57, 0.08),
+        inset 0 2px 3px rgba(255, 255, 255, 0.95) !important;
+    }
+
+    .brand-badge {
+      background: linear-gradient(145deg, #fb375a, #be123c) !important;
+      box-shadow: var(--clay-crimson) !important;
+    }
+
+    .studio-brand-text h1 {
+      color: #18181b !important;
+      text-shadow: none !important;
+    }
+    .studio-brand-text span { color: var(--studio-muted) !important; }
+
+    .seg-group {
+      background: var(--studio-well) !important;
+      border: 1px solid rgba(225, 29, 72, 0.1) !important;
+    }
+    .seg-btn { color: #64535a !important; }
+    .seg-btn:hover { color: #be123c !important; }
+    .seg-btn.active {
+      background: linear-gradient(145deg, #f43f5e, #dc2626) !important;
+      color: #ffffff !important;
+      box-shadow: var(--clay-crimson) !important;
+    }
+
+    .tool-btn {
+      background: linear-gradient(145deg, #ffffff, #fff1f3) !important;
+      color: #1f191c !important;
+      border: 1px solid rgba(225, 29, 72, 0.14) !important;
+      box-shadow: var(--clay-pill) !important;
+    }
+    .tool-btn:hover {
+      filter: none !important;
+      border-color: rgba(225, 29, 72, 0.34) !important;
+      color: #be123c !important;
+    }
+    .tool-btn.primary {
+      background: linear-gradient(145deg, #f43f5e, #dc2626) !important;
+      color: #ffffff !important;
+      border: none !important;
+      text-shadow: 0 1px 2px rgba(127, 29, 29, 0.35);
+      box-shadow: var(--clay-crimson) !important;
+    }
+    .tool-btn.primary:hover { filter: brightness(1.06) !important; color: #ffffff !important; }
+    .tool-btn.danger {
+      background: linear-gradient(145deg, #ffe4e8, #fecdd6) !important;
+      color: #be123c !important;
+      border: 1px solid rgba(225, 29, 72, 0.22) !important;
+    }
+
+    .rotate-hint {
+      background: linear-gradient(90deg, rgba(244, 63, 94, 0.12), rgba(225, 29, 72, 0.08)) !important;
+      border-bottom: 1px solid rgba(225, 29, 72, 0.2) !important;
+      color: #9f1239 !important;
+    }
+
+    .editor-panel {
+      background: linear-gradient(180deg, rgba(255, 251, 252, 0.96), rgba(255, 243, 246, 0.98)) !important;
+      border-left: 1px solid rgba(225, 29, 72, 0.12) !important;
+      box-shadow: -8px 0 24px rgba(159, 18, 57, 0.06) !important;
+    }
+
+    .tab-btn { color: #64535a !important; }
+    .tab-btn:hover { color: #be123c !important; }
+    .tab-btn.active {
+      background: linear-gradient(145deg, #f43f5e, #dc2626) !important;
+      color: #ffffff !important;
+      box-shadow: var(--clay-crimson) !important;
+    }
+
+    .control-card {
+      background: linear-gradient(145deg, #ffffff, #fff7f8) !important;
+      border: 1px solid rgba(225, 29, 72, 0.12) !important;
+      box-shadow: var(--clay-card) !important;
+    }
+    .control-card h2 { color: #be123c !important; }
+    .field label, .slider-row label { color: #3f3338 !important; }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    input[type="url"],
+    textarea,
+    select {
+      width: 100%;
+      background: #fff3f5 !important;
+      border: 1px solid rgba(225, 29, 72, 0.16) !important;
+      color: #18181b !important;
+      border-radius: 14px;
+      padding: 9px 12px;
+      font-family: inherit;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: var(--clay-well) !important;
+    }
+    input::placeholder, textarea::placeholder { color: #9f8a92 !important; }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: #e11d48 !important;
+      background: #ffffff !important;
+      box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14) !important;
+    }
+
+    .preset-btn, .ratio-pill, .game-chip, .upload-label {
+      background: linear-gradient(145deg, #ffffff, #fff0f3) !important;
+      color: #3f3338 !important;
+      border: 1px solid rgba(225, 29, 72, 0.14) !important;
+      box-shadow: var(--clay-pill) !important;
+    }
+    .preset-btn.active, .ratio-pill.active, .game-chip.active {
+      background: linear-gradient(145deg, #f43f5e, #dc2626) !important;
+      color: #ffffff !important;
+      border-color: transparent !important;
+      box-shadow: var(--clay-crimson) !important;
+    }
+
+    .upload-box {
+      background: #fff5f7 !important;
+      border-color: rgba(225, 29, 72, 0.28) !important;
+    }
+
+    .status-note code {
+      background: rgba(225, 29, 72, 0.08) !important;
+      color: #be123c !important;
+    }
+    .status-note.ok { color: #059669 !important; }
+    .status-note.err { color: #dc2626 !important; }
+
+    .stage-meta {
+      background: linear-gradient(145deg, #ffffff, #fff2f4) !important;
+      color: #3f3338 !important;
+      border: 1px solid rgba(225, 29, 72, 0.14) !important;
+      box-shadow: var(--clay-pill) !important;
+    }
+    .stage-dot {
+      background: linear-gradient(145deg, #f43f5e, #dc2626) !important;
+      box-shadow: 0 0 10px rgba(225, 29, 72, 0.55) !important;
+    }
+
+    .phone-frame {
+      background: linear-gradient(145deg, #ffffff, #f8e6ea) !important;
+      border: 1px solid rgba(225, 29, 72, 0.16) !important;
+      box-shadow:
+        16px 20px 42px rgba(159, 18, 57, 0.16),
+        -6px -6px 18px rgba(255, 255, 255, 0.9),
+        inset 3px 3px 8px rgba(255, 255, 255, 0.95),
+        inset -4px -4px 10px rgba(225, 29, 72, 0.08) !important;
+    }
+
+    /* Light-Red Analytics & Push Cards */
+    .stats-kpi {
+      background: #fff5f7 !important;
+      border: 1px solid rgba(225, 29, 72, 0.14) !important;
+      box-shadow: var(--clay-well);
+    }
+    .stats-kpi-label { color: #7f5f68 !important; }
+    .stats-kpi-val { color: #be123c !important; }
+    .stats-bar-meta { color: #524348 !important; }
+    .stats-bar-meta strong { color: #18181b !important; }
+    .stats-bar-track { background: rgba(225, 29, 72, 0.1) !important; }
+    .stats-bar-fill { background: linear-gradient(90deg, #fb375a, #dc2626) !important; }
+
+    .push-preview-card {
+      background: linear-gradient(155deg, #ffffff, #fff4f6) !important;
+      border: 1px solid rgba(225, 29, 72, 0.16) !important;
+      box-shadow: var(--clay-card) !important;
+    }
+    .push-pv-head { color: #7f5f68 !important; }
+    .push-pv-title { color: #18181b !important; }
+    .push-pv-body { color: #524348 !important; }
+    .push-hist-item {
+      background: #fff5f7 !important;
+      border: 1px solid rgba(225, 29, 72, 0.12) !important;
+      color: #524348 !important;
+    }
+    .push-hist-item strong { color: #18181b !important; }
+    .push-hist-time { color: #9f7c85 !important; }
+
+    .toast {
+      background: linear-gradient(145deg, #18181b, #27272a) !important;
+      color: #ffffff !important;
+      box-shadow: 0 12px 28px rgba(159, 18, 57, 0.25) !important;
+    }
+
   </style>
 </head>
 <body>
@@ -1016,6 +1316,31 @@
 
         <!-- TAB 3: GAMES -->
         <section class="tab-pane" id="pane-games">
+          <div class="control-card">
+            <h2>Live Play Analytics</h2>
+            <div class="stats-kpi-row">
+              <div class="stats-kpi">
+                <span class="stats-kpi-label">Total Plays</span>
+                <span class="stats-kpi-val" id="stat-total-plays">—</span>
+              </div>
+              <div class="stats-kpi">
+                <span class="stats-kpi-label">Today (IST)</span>
+                <span class="stats-kpi-val" id="stat-today-plays">—</span>
+              </div>
+              <div class="stats-kpi">
+                <span class="stats-kpi-label">Top Game</span>
+                <span class="stats-kpi-val" id="stat-top-game">—</span>
+              </div>
+            </div>
+            <div class="stats-bar-list" id="stats-bar-list">
+              <p class="status-note">Loading live play counts...</p>
+            </div>
+            <div style="display:flex;gap:8px;">
+              <button class="tool-btn" id="btn-refresh-stats" type="button" style="flex:1;">Refresh Stats</button>
+              <button class="tool-btn danger" id="btn-reset-stats" type="button">Reset</button>
+            </div>
+            <p class="status-note" id="stats-status"></p>
+          </div>
           <div class="control-card">
             <div class="field-row">
               <h2>Store Games</h2>
@@ -2110,6 +2435,85 @@
           });
           localStorage.setItem("pixh_push_history", JSON.stringify(hist.slice(0, 10)));
           renderPushHistory();
+
+      // Live Play Analytics Logic
+      async function loadLiveStats() {
+        const apiBase = getPushUrl();
+        const statusEl = $("stats-status");
+        try {
+          const res = await fetch(`${apiBase}/stats?t=${Date.now()}`, { cache: "no-store" });
+          const data = await res.json();
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+
+          $("stat-total-plays").textContent = Number(data.totalPlays || 0).toLocaleString();
+          $("stat-today-plays").textContent = Number(data.todayPlays || 0).toLocaleString();
+
+          const gameCounts = data.games || {};
+          const rows = (catalog.games || []).map((g) => ({
+            id: g.id,
+            title: g.title || g.id,
+            plays: Number(gameCounts[g.id] || 0)
+          }));
+          // Include any tracked gameIds not currently in catalog
+          Object.keys(gameCounts).forEach((gid) => {
+            if (!rows.some((r) => r.id === gid)) {
+              rows.push({ id: gid, title: gid, plays: Number(gameCounts[gid] || 0) });
+            }
+          });
+          rows.sort((a, b) => b.plays - a.plays);
+
+          const top = rows[0];
+          $("stat-top-game").textContent = top && top.plays > 0 ? top.title : "None yet";
+          const maxPlays = Math.max(1, ...rows.map((r) => r.plays));
+
+          const listEl = $("stats-bar-list");
+          if (!rows.length) {
+            listEl.innerHTML = `<p class="status-note">No games tracked yet.</p>`;
+          } else {
+            listEl.innerHTML = rows.map((r, i) => {
+              const pct = Math.round((r.plays / maxPlays) * 100);
+              const crown = i === 0 && r.plays > 0 ? "🔥 " : "";
+              return `
+                <div class="stats-bar-row">
+                  <div class="stats-bar-meta">
+                    <span>${crown}${escPush(r.title)}</span>
+                    <strong>${r.plays.toLocaleString()} plays</strong>
+                  </div>
+                  <div class="stats-bar-track">
+                    <div class="stats-bar-fill" style="width:${pct}%"></div>
+                  </div>
+                </div>`;
+            }).join("");
+          }
+          statusEl.textContent = `Updated ${new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
+        } catch (err) {
+          statusEl.textContent = `Stats unavailable: ${err.message}`;
+        }
+      }
+
+      $("btn-refresh-stats").onclick = loadLiveStats;
+      $("btn-reset-stats").onclick = async () => {
+        const key = getPushKey();
+        if (!key) {
+          showToast("Save your Admin Push Key in the Push tab first", true);
+          return;
+        }
+        if (!confirm("Reset all game play counts back to 0?")) return;
+        try {
+          const res = await fetch(`${getPushUrl()}/stats/reset`, {
+            method: "POST",
+            headers: { "X-Admin-Key": key }
+          });
+          const data = await res.json().catch(() => ({}));
+          if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+          showToast("Play stats reset to 0");
+          loadLiveStats();
+        } catch (err) {
+          showToast(`Reset failed: ${err.message}`, true);
+        }
+      };
+
+      loadLiveStats();
           status.textContent = `Sent! (${data.messageId || "Delivered to FCM"})`;
           showToast("Push notification sent to all phones!");
         } catch (err) {
@@ -2125,7 +2529,7 @@
       updatePushPreview();
       renderPushHistory();
 
-      $("btn-reload").onclick = loadLiveCatalog;
+      $("btn-reload").onclick = () => { loadLiveCatalog(); loadLiveStats(); };
       $("btn-publish").onclick = publishCatalog;
     }
 
