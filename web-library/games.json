@@ -4,7 +4,7 @@
   "store": {
     "name": "PIXH GAMES STORE",
     "subtitle": "",
-    "theme": "glacier-winter",
+    "theme": "arctic-blue",
     "banner": {
       "badge": "Winter Special ☃️",
       "title": "The Gen-z Penguin",
@@ -14,13 +14,17 @@
     },
     "ui": {
       "accent": "#38bdf8",
+      "orb1": "rgba(56, 189, 248, 0.52)",
+      "orb2": "rgba(99, 102, 241, 0.42)",
+      "orb3": "rgba(56, 189, 248, 0.28)",
       "glassAlpha": 0.15,
       "glassBlur": 5,
       "playAlpha": 35,
       "cardRadius": 16,
       "posterRatio": "16 / 9",
       "heroDarkness": 0.05
-    }
+    },
+    "customThemes": []
   },
   "games": [
     {
@@ -89,5 +93,5 @@
       "badge": "upcoming"
     }
   ],
-  "updatedAt": 1797687114612
+  "updatedAt": 1797706620295
 }
