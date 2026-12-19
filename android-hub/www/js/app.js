@@ -99,6 +99,9 @@ function applyLiveUi(ui) {
     r.setProperty("--accent", ui.accent);
     r.setProperty("--accent-text", contrastInk(ui.accent));
   }
+  if (ui.orb1) r.setProperty("--orb-1", ui.orb1);
+  if (ui.orb2) r.setProperty("--orb-2", ui.orb2);
+  if (ui.orb3) r.setProperty("--orb-3", ui.orb3);
   if (ui.glassAlpha != null) r.setProperty("--glass-alpha", String(ui.glassAlpha));
   if (ui.glassBlur != null) r.setProperty("--glass-blur", `${ui.glassBlur}px`);
   if (ui.playAlpha != null) r.setProperty("--play-alpha", `${ui.playAlpha}%`);
@@ -192,7 +195,6 @@ function applyCatalog(data) {
   if (el("store-subtitle") && data.store?.subtitle !== undefined) {
     el("store-subtitle").textContent = data.store.subtitle;
   }
-  document.documentElement.dataset.theme = data.store?.theme || "emerald-neon";
   applyLiveUi(data.store?.ui);
   checkAutoUpdate();
   renderHero();
@@ -375,6 +377,7 @@ const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${e
 }
 
 async function openGame(game) {
+  window.__pixhActiveGameId = game.id;
   trackGamePlay(game.id);
   showGameSplash(3500);
   const v = storeData?.updatedAt || Date.now();
@@ -391,6 +394,7 @@ async function openGame(game) {
 }
 
 async function closeGame() {
+  window.__pixhActiveGameId = "";
   hideGameSplashImmediate();
   el("player").classList.add("hidden");
   el("game-frame").src = "about:blank";
@@ -466,6 +470,8 @@ Plugins.App?.addListener("backButton", () => {
         el("back-toast").classList.add("hidden");
       }, 2000);
     }
+  } else if (el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden")) {
+    el("leaderboard-modal").classList.add("hidden");
   } else if (!el("settings-modal").classList.contains("hidden")) {
     el("settings-modal").classList.add("hidden");
   } else {
@@ -532,6 +538,190 @@ async function initPushNotifications() {
     await Push.register();
   } catch {}
 }
+
+
+// === GLOBAL TOP 50 LEADERBOARD & GAME SCORE BRIDGE ===
+const LB_AVATAR_COLORS = ["#0ea5e9", "#6366f1", "#ec4899", "#10b981", "#f59e0b", "#8b5cf6", "#14b8a6"];
+const LB_CROWN_SVG = `<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 16L3 5l5.5 5L12 4l3.5 6L21 5l-2 11H5zm14 3c0 .6-.4 1-1 1H6c-.6 0-1-.4-1-1v-1h14v1z"/></svg>`;
+let lbActiveGameId = "";
+
+function getPixhPlayerId() {
+  let id = localStorage.getItem("pixh_player_id");
+  if (!id) {
+    id = "px_" + Date.now().toString(36) + "_" + Math.random().toString(36).slice(2, 8);
+    localStorage.setItem("pixh_player_id", id);
+  }
+  return id;
+}
+
+function getPixhPlayerName() {
+  let name = (localStorage.getItem("pixh_player_name") || "").trim();
+  if (!name) {
+    name = "Player_" + getPixhPlayerId().slice(-4).toUpperCase();
+    localStorage.setItem("pixh_player_name", name);
+  }
+  return name;
+}
+
+function lbInitials(name = "") {
+  return String(name).replace(/[^a-zA-Z0-9]/g, "").slice(0, 2).toUpperCase() || "PX";
+}
+
+function renderLbTabs() {
+  const wrap = el("lb-game-tabs");
+  if (!wrap) return;
+  const liveGames = (storeData?.games || []).filter((g) => g.status === "live");
+  if (!liveGames.length) {
+    wrap.innerHTML = "";
+    return;
+  }
+  if (!liveGames.some((g) => g.id === lbActiveGameId)) {
+    lbActiveGameId = liveGames[0].id;
+  }
+  wrap.innerHTML = "";
+  liveGames.forEach((g) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "lb-tab" + (g.id === lbActiveGameId ? " active" : "");
+    btn.textContent = g.title;
+    btn.onclick = () => {
+      if (lbActiveGameId === g.id) return;
+      vibrate(8);
+      lbActiveGameId = g.id;
+      renderLbTabs();
+      loadLeaderboard(lbActiveGameId);
+    };
+    wrap.appendChild(btn);
+  });
+}
+
+async function loadLeaderboard(gameId) {
+  const podiumEl = el("lb-podium");
+  const listEl = el("lb-list");
+  if (!gameId || !podiumEl || !listEl) return;
+
+  podiumEl.innerHTML = `<div class="lb-loading">Loading rankings...</div>`;
+  listEl.innerHTML = "";
+
+  try {
+    const res = await fetch(
+      `${window.PIXH_CONFIG.STATS_API_URL}/leaderboard?gameId=${encodeURIComponent(gameId)}&t=${Date.now()}`,
+      { cache: "no-store" }
+    );
+    const data = await res.json();
+    const entries = Array.isArray(data?.entries) ? data.entries : [];
+    renderLeaderboard(entries);
+  } catch {
+    podiumEl.innerHTML = `<div class="lb-empty">Could not load leaderboard right now.</div>`;
+  }
+}
+
+function renderLeaderboard(entries) {
+  const podiumEl = el("lb-podium");
+  const listEl = el("lb-list");
+  const myId = getPixhPlayerId();
+  const myName = getPixhPlayerName();
+
+  if (el("lb-my-name")) el("lb-my-name").textContent = myName;
+
+  if (!entries.length) {
+    podiumEl.innerHTML = `<div class="lb-empty">No scores yet. Play a game to claim #1!</div>`;
+    listEl.innerHTML = "";
+    if (el("lb-my-rank")) el("lb-my-rank").textContent = "—";
+    if (el("lb-my-score")) el("lb-my-score").textContent = "0";
+    return;
+  }
+
+  const podSpec = [
+    { idx: 1, cls: "second", rank: 2 },
+    { idx: 0, cls: "first", rank: 1 },
+    { idx: 2, cls: "third", rank: 3 }
+  ];
+
+  podiumEl.innerHTML = podSpec.map(({ idx, cls, rank }) => {
+    const item = entries[idx];
+    if (!item) return `<div class="lb-pod ${cls}"><div class="lb-pod-name">—</div></div>`;
+    return `
+      <div class="lb-pod ${cls}">
+        ${rank === 1 ? `<div class="lb-crown">${LB_CROWN_SVG}</div>` : ""}
+        <div class="lb-avatar-wrap">
+          <div class="lb-avatar">${esc(lbInitials(item.name))}</div>
+          <span class="lb-rank-dot">${rank}</span>
+        </div>
+        <div class="lb-pod-name">${esc(item.name)}</div>
+        <div class="lb-pod-score">${Number(item.score || 0).toLocaleString()}</div>
+      </div>`;
+  }).join("");
+
+  listEl.innerHTML = entries.slice(3).map((item, i) => {
+    const isMe = item.playerId === myId;
+    const col = LB_AVATAR_COLORS[i % LB_AVATAR_COLORS.length];
+    return `
+      <div class="lb-row${isMe ? " is-me" : ""}">
+        <span class="lb-row-rank">${i + 4}</span>
+        <span class="lb-row-avatar" style="background:${col};">${esc(lbInitials(item.name))}</span>
+        <div class="lb-row-info">
+          <span class="lb-row-name">${esc(item.name)}</span>
+          ${isMe ? `<span class="lb-you-tag">YOU</span>` : ""}
+        </div>
+        <span class="lb-row-score">${Number(item.score || 0).toLocaleString()}</span>
+      </div>`;
+  }).join("");
+
+  const myIdx = entries.findIndex((x) => x.playerId === myId);
+  const me = entries[myIdx];
+  if (el("lb-my-rank")) el("lb-my-rank").textContent = myIdx >= 0 ? `#${myIdx + 1}` : "—";
+  if (el("lb-my-score")) el("lb-my-score").textContent = me ? Number(me.score || 0).toLocaleString() : "0";
+}
+
+async function submitGameScore(gameId, rawScore) {
+  const score = Math.floor(Number(rawScore));
+  if (!gameId || !Number.isFinite(score) || score <= 0) return;
+  try {
+    const res = await fetch(`${window.PIXH_CONFIG.STATS_API_URL}/score`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        gameId,
+        playerId: getPixhPlayerId(),
+        name: getPixhPlayerName(),
+        score
+      })
+    });
+    const data = await res.json();
+    if (data?.ok && lbActiveGameId === gameId && el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden")) {
+      renderLeaderboard(Array.isArray(data.entries) ? data.entries : []);
+    }
+  } catch {}
+}
+
+window.addEventListener("message", (event) => {
+  const msg = event?.data;
+  if (!msg || msg.type !== "PIXH_SCORE") return;
+  const targetGameId = msg.gameId || window.__pixhActiveGameId;
+  if (targetGameId) submitGameScore(targetGameId, msg.score);
+});
+
+el("lb-btn")?.addEventListener("click", () => {
+  vibrate(10);
+  el("leaderboard-modal")?.classList.remove("hidden");
+  renderLbTabs();
+  if (lbActiveGameId) loadLeaderboard(lbActiveGameId);
+});
+
+el("close-lb")?.addEventListener("click", () => {
+  el("leaderboard-modal")?.classList.add("hidden");
+});
+
+el("lb-edit-name")?.addEventListener("click", () => {
+  const current = getPixhPlayerName();
+  const next = prompt("Enter your Gamer Tag (max 16 characters):", current);
+  if (next === null) return;
+  const cleaned = next.trim().slice(0, 16);
+  if (!cleaned) return;
+  localStorage.setItem("pixh_player_name", cleaned);
+  if (el("lb-my-name")) el("lb-my-name").textContent = cleaned;
+});
 
 window.applyPixhCatalog = applyCatalog;
 window.reloadPixhStore = loadCatalog;
