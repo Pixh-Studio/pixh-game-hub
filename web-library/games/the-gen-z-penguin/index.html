@@ -1502,9 +1502,13 @@
         sfxCrash();
         state.shakeTime = 0;
         state.shakeAmp = 0;
-        if (state.score > state.best) {
-          state.best = Math.floor(state.score);
+        const finalScore = Math.floor(state.score);
+        if (finalScore > state.best) {
+          state.best = finalScore;
           saveBest(state.best);
+        }
+        if (finalScore > 0 && window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'PIXH_SCORE', gameId: 'the-gen-z-penguin', score: finalScore }, '*');
         }
         finalAuraEl.textContent = Math.floor(state.score).toLocaleString();
         bestEl.textContent = Math.floor(state.best).toLocaleString();
