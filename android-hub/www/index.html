@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en" data-mode="dark" data-theme="emerald-neon">
+<html lang="en" data-mode="dark" data-theme="glacier-winter">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -29,12 +29,22 @@
             <span class="pixh-header-sub">STORE</span>
           </span>
         </div>
-        <span id="store-subtitle" class="brand-sub">Lets Enjoy.. 👻😉</span>
+        <span id="store-subtitle" class="brand-sub"></span>
       </div>
       <div id="topbar-dock-slot" class="topbar-dock-slot"></div>
     </div>
 
     <div class="top-actions">
+      <button id="lb-btn" class="icon-btn glass-chip" aria-label="Leaderboard">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+          <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+          <path d="M4 22h16"></path>
+          <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+        </svg>
+      </button>
       <button id="search-toggle" class="icon-btn glass-chip" aria-label="Search">
         <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <circle cx="11" cy="11" r="8"></circle>
@@ -131,6 +141,39 @@
       <div class="about-box">
         <p class="muted">Built by PIXH Studio</p>
         <p id="version-tap" class="version-label">PIXH GAME STORE • Build v4</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Global Leaderboard Sheet -->
+  <div id="leaderboard-modal" class="modal hidden">
+    <div class="sheet glass lb-sheet">
+      <div class="sheet-head">
+        <div>
+          <h2>Leaderboard</h2>
+          <p class="muted" style="font-size:12px;">Global Top 50 Rankings</p>
+        </div>
+        <button id="close-lb" class="icon-btn glass-chip" aria-label="Close">✕</button>
+      </div>
+
+      <div id="lb-game-tabs" class="lb-game-tabs"></div>
+      <div id="lb-podium" class="lb-podium"></div>
+      <div id="lb-rank-list" class="lb-rank-list"></div>
+
+      <div class="lb-my-dock">
+        <div class="lb-my-left">
+          <span id="lb-my-rank" class="lb-my-rank">#—</span>
+          <div class="lb-my-meta">
+            <div class="lb-my-name-row">
+              <span id="lb-my-tag">PIXH_Player</span>
+              <button id="lb-edit-tag" class="lb-edit-btn" type="button" aria-label="Edit Gamer Tag">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>
+              </button>
+            </div>
+            <span class="lb-my-sub">Your Best Score</span>
+          </div>
+        </div>
+        <span id="lb-my-score" class="lb-my-score">0</span>
       </div>
     </div>
   </div>
