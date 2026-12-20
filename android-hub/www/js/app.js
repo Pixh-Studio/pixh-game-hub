@@ -890,7 +890,7 @@ let lbCurrentMyScore = 0;
 let milestoneToastTimer = null;
 let shareCardState = { gameId: "", rank: 0, score: 0, style: "story" };
 
-const SHARE_ICON_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`;
+const SHARE_ICON_SVG = `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>`;
 
 function ensureLbShareButton() {
   const editBtn = lbQuery("lb-edit-name", "#lb-edit-tag, #btn-edit-tag, [id*='edit']");
@@ -1265,11 +1265,22 @@ async function resolveGameCardAssets(game) {
   const bannerUrl = game?.banner ? resolveMediaUrl(game.banner) : "";
   const explicitChar = game?.characterImg ? resolveMediaUrl(game.characterImg) : "";
   const idSlug = String(game?.id || "").toLowerCase();
+  const matchText = `${game?.id || ""} ${game?.title || ""} ${game?.path || ""}`.toLowerCase();
   const autoCharCandidates = [explicitChar];
+  if (matchText.includes("penguin")) {
+    autoCharCandidates.push(
+      resolveMediaUrl("assets/characters/penguin_character.png"),
+      "assets/characters/penguin_character.png"
+    );
+  }
+  if (matchText.includes("aura")) {
+    autoCharCandidates.push(
+      resolveMediaUrl("assets/characters/aura_character.png"),
+      "assets/characters/aura_character.png"
+    );
+  }
   if (idSlug) {
     autoCharCandidates.push(resolveMediaUrl(`assets/characters/${idSlug}.png`));
-    if (idSlug.includes("penguin")) autoCharCandidates.push(resolveMediaUrl("assets/characters/penguin_character.png"));
-    if (idSlug.includes("aura")) autoCharCandidates.push(resolveMediaUrl("assets/characters/aura_character.png"));
   }
 
   const bannerImg = await loadCorsSafeImage(bannerUrl);
