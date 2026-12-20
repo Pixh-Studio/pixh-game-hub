@@ -438,9 +438,13 @@ body {
 }
 .filter-track-shell::-webkit-scrollbar { display: none; }
 .topbar.is-scrolled .filter-track-shell {
-  background: rgba(var(--glass-tint), 0.72);
-  box-shadow: inset 0 1px 1px var(--glass-specular);
-  padding: 2.5px;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border-radius: 0;
+  padding: 2px 0;
 }
 
 .filter-bar {
@@ -1410,57 +1414,40 @@ body {
   place-items: center;
 }
 
-/* === STEP 2 (LAYOUT 1): HOME SHRINKING PIXH LOGO + EDGE-FADED SCROLL TAG BAR + UNIFIED COMPETE HUB === */
-/* Keep PIXH SVG logo pinned & shrunken on left when scrolled; hide GAMES STORE, subtitle & streak pill */
+/* === STEP 2 (LAYOUT 1): CLEAN FULL-WIDTH BORDERLESS SCROLL TAG BAR + UNIFIED COMPETE HUB === */
+/* On scroll, keep only the square PIXH app icon on the left so the borderless tag bar fills the entire navbar center cleanly */
 .topbar.is-scrolled .topbar-middle {
   display: flex;
   align-items: center;
-  gap: 8px;
   flex: 1;
   min-width: 0;
   overflow: hidden;
 }
-.topbar.is-scrolled .brand-titles {
-  width: auto !important;
-  flex-shrink: 0;
-  transform: none !important;
-  opacity: 1 !important;
-  max-height: none !important;
-  position: static !important;
-  pointer-events: auto !important;
-}
-.topbar.is-scrolled .pixh-header-brand {
-  margin-bottom: 0;
-  gap: 0;
-}
-.pixh-header-wordmark {
-  transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-.topbar.is-scrolled .pixh-header-wordmark {
-  height: 13px;
-}
-.topbar.is-scrolled .pixh-header-stack,
-.topbar.is-scrolled .brand-sub,
+.topbar.is-scrolled .brand-titles,
 .topbar.is-scrolled .pixh-home-streak-slot {
   display: none !important;
 }
 
-/* Center Docked Tag Bar with Silky Edge-Fade Scroll Effect */
+/* Full-Width Borderless Docked Tag Bar (matches Admin Studio preview) with subtle right-edge fade */
 .topbar.is-scrolled .topbar-dock-slot {
   flex: 1;
   min-width: 0;
   display: flex !important;
   align-items: center;
   overflow: hidden;
-  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
-  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, #000 93%, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0%, #000 93%, transparent 100%);
 }
 .filter-track-shell {
   scroll-behavior: smooth;
 }
+.topbar.is-scrolled .filter-bar {
+  gap: 4px;
+}
 .topbar.is-scrolled .chip {
-  padding: 5.5px 11px;
-  font-size: 12.5px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 700;
 }
 
 /* Live Mission/Streak Dot on Trophy Icon (3-icon clean navbar) */
@@ -1617,9 +1604,11 @@ body {
   padding-right: max(14px, env(safe-area-inset-right));
 }
 .pixh-fs-nav.is-docked #lb-game-tabs {
-  padding: 2.5px;
-  border-radius: 999px;
-  background: rgba(var(--glass-tint), 0.72);
+  padding: 2px 0;
+  border-radius: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 .pixh-fs-nav.is-docked .lb-tab,
 .pixh-fs-nav.is-docked .lb-tab-btn {
