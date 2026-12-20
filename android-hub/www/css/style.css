@@ -1405,3 +1405,333 @@ body {
   display: grid;
   place-items: center;
 }
+
+/* === STEP 2 (LAYOUT 1): HOME SHRINKING PIXH LOGO + EDGE-FADED SCROLL TAG BAR + UNIFIED COMPETE HUB === */
+/* Keep PIXH SVG logo pinned & shrunken on left when scrolled; hide GAMES STORE, subtitle & streak pill */
+.topbar.is-scrolled .topbar-middle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+}
+.topbar.is-scrolled .brand-titles {
+  width: auto !important;
+  flex-shrink: 0;
+  transform: none !important;
+  opacity: 1 !important;
+  max-height: none !important;
+  position: static !important;
+  pointer-events: auto !important;
+}
+.topbar.is-scrolled .pixh-header-brand {
+  margin-bottom: 0;
+  gap: 0;
+}
+.pixh-header-wordmark {
+  transition: height 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.topbar.is-scrolled .pixh-header-wordmark {
+  height: 13px;
+}
+.topbar.is-scrolled .pixh-header-stack,
+.topbar.is-scrolled .brand-sub,
+.topbar.is-scrolled .pixh-home-streak-slot {
+  display: none !important;
+}
+
+/* Center Docked Tag Bar with Silky Edge-Fade Scroll Effect */
+.topbar.is-scrolled .topbar-dock-slot {
+  flex: 1;
+  min-width: 0;
+  display: flex !important;
+  align-items: center;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
+}
+.filter-track-shell {
+  scroll-behavior: smooth;
+}
+.topbar.is-scrolled .chip {
+  padding: 4.5px 9.5px;
+  font-size: 10.5px;
+}
+
+/* Live Mission/Streak Dot on Trophy Icon (3-icon clean navbar) */
+.pixh-compete-nav-btn { position: relative; }
+.pixh-nav-dot {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  border-radius: 999px;
+  font-size: 8.5px;
+  font-weight: 900;
+  display: grid;
+  place-items: center;
+  background: #ef4444;
+  color: #ffffff;
+  border: 1.5px solid var(--bg-base);
+  pointer-events: none;
+}
+.pixh-nav-dot.streak-on {
+  background: linear-gradient(135deg, #fbbf24, #f59e0b);
+  color: #1c1006;
+}
+.pixh-home-streak-slot {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 4px;
+}
+
+/* 10-Tier 100-Day Streak Badge Pill (Home, Compete Hub, Leaderboard, Rank Cards) */
+.pixh-streak-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  padding: 2.5px 7px;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  line-height: 1.1;
+}
+.pixh-streak-badge.is-compact {
+  font-size: 8px;
+  padding: 2px 5.5px;
+}
+.pixh-sb-t1  { background: linear-gradient(135deg, #38bdf8, #0284c7); color: #04131f; }
+.pixh-sb-t2  { background: linear-gradient(135deg, #fbbf24, #f59e0b); color: #1c1006; }
+.pixh-sb-t3  { background: linear-gradient(135deg, #818cf8, #4f46e5); color: #ffffff; }
+.pixh-sb-t4  { background: linear-gradient(135deg, #34d399, #059669); color: #042016; }
+.pixh-sb-t5  { background: linear-gradient(135deg, #fb7185, #ea580c); color: #ffffff; }
+.pixh-sb-t6  { background: linear-gradient(135deg, #c084fc, #7e22ce); color: #ffffff; }
+.pixh-sb-t7  { background: linear-gradient(135deg, #f9a8d4, #e11d48); color: #ffffff; }
+.pixh-sb-t8  { background: linear-gradient(135deg, #f87171, #991b1b); color: #ffffff; box-shadow: 0 0 10px rgba(239, 68, 68, 0.45); }
+.pixh-sb-t9  { background: linear-gradient(135deg, #38bdf8, #a855f7, #f472b6); color: #ffffff; box-shadow: 0 0 10px rgba(168, 85, 247, 0.5); }
+.pixh-sb-t10 { background: linear-gradient(135deg, #fef08a, #f59e0b, #ec4899, #38bdf8); color: #0f172a; box-shadow: 0 0 12px rgba(251, 191, 36, 0.7); border: 1px solid rgba(255, 255, 255, 0.7); }
+
+/* Unified Full-Screen Compete Hub (Missions + Leaderboard) */
+.modal.pixh-lb-fullscreen {
+  background: var(--bg-base);
+  align-items: stretch;
+}
+.modal.pixh-lb-fullscreen .lb-sheet,
+.modal.pixh-lb-fullscreen .sheet {
+  height: 100%;
+  max-height: 100vh;
+  border-radius: 0;
+  padding: 0 0 calc(16px + env(safe-area-inset-bottom));
+  background: transparent;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+
+.pixh-fs-nav {
+  position: sticky;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 25;
+  width: 100%;
+  min-height: 74px;
+  padding: max(26px, env(safe-area-inset-top)) 14px 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.34));
+  backdrop-filter: blur(14px) saturate(180%);
+  -webkit-backdrop-filter: blur(14px) saturate(180%);
+  border-bottom: 1px solid var(--glass-border);
+  margin: 0 !important;
+}
+.pixh-fs-nav.is-docked {
+  background: rgba(var(--glass-tint), calc(var(--glass-alpha) + 0.56));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.16), inset 0 1px 0 var(--glass-specular);
+}
+.pixh-fs-left { display: flex; align-items: center; flex-shrink: 0; }
+.pixh-fs-mid { flex: 1; min-width: 0; display: flex; align-items: center; overflow: hidden; }
+.pixh-fs-title-wrap { width: 100%; min-width: 0; }
+.pixh-fs-nav.is-docked .pixh-fs-title-wrap { display: none; }
+.pixh-fs-title { font-size: 15.5px; font-weight: 900; line-height: 1.15; }
+.pixh-fs-sub { font-size: 10.5px; color: var(--muted); }
+.pixh-fs-dock-slot {
+  width: 100%;
+  min-width: 0;
+  display: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
+  mask-image: linear-gradient(90deg, transparent 0%, #000 7%, #000 91%, transparent 100%);
+}
+.pixh-fs-nav.is-docked .pixh-fs-dock-slot {
+  display: block;
+  animation: dockFadeIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.pixh-fs-nav.is-docked .icon-btn { width: 32px; height: 32px; border-radius: 10px; }
+
+/* 2-Tab Segmented Switch inside Compete Hub */
+.pixh-hub-seg {
+  display: flex;
+  gap: 4px;
+  padding: 3.5px;
+  border-radius: 14px;
+  background: var(--rail-bg);
+  border: 1px solid var(--glass-border);
+  margin: 2px max(14px, env(safe-area-inset-right)) 0 max(14px, env(safe-area-inset-left));
+}
+.pixh-hub-seg button {
+  flex: 1;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 12.5px;
+  font-weight: 800;
+  padding: 8.5px 10px;
+  border-radius: 10.5px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pixh-hub-seg button.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: 0 4px 12px color-mix(in srgb, var(--accent) 36%, transparent);
+}
+
+.pixh-fs-tag-host {
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+.pixh-fs-nav.is-docked #lb-game-tabs {
+  padding: 2.5px;
+  border-radius: 999px;
+  background: rgba(var(--glass-tint), 0.72);
+}
+.pixh-fs-nav.is-docked .lb-tab,
+.pixh-fs-nav.is-docked .lb-tab-btn {
+  padding: 5px 10px;
+  font-size: 11px;
+  border-radius: 999px;
+}
+
+.pixh-compete-missions-panel,
+.modal.pixh-lb-fullscreen .lb-podium,
+.modal.pixh-lb-fullscreen .lb-rank-list,
+.modal.pixh-lb-fullscreen .lb-list {
+  padding-left: max(14px, env(safe-area-inset-left));
+  padding-right: max(14px, env(safe-area-inset-right));
+}
+.pixh-compete-missions-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.modal.pixh-lb-fullscreen .lb-rank-list,
+.modal.pixh-lb-fullscreen .lb-list {
+  max-height: none;
+  overflow-y: visible;
+  flex: 1 0 auto;
+}
+.modal.pixh-lb-fullscreen .lb-my-dock {
+  position: sticky;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  margin: auto 12px 0;
+  z-index: 20;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+}
+
+/* Missions Hero & Mission Rows */
+.pixh-badge-hero {
+  padding: 13px;
+  border-radius: 18px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.pixh-badge-hero.is-active {
+  border-color: rgba(251, 191, 36, 0.65);
+  background: linear-gradient(135deg, rgba(251, 191, 36, 0.16), rgba(56, 189, 248, 0.12));
+}
+.pixh-bh-info { min-width: 0; flex: 1; }
+.pixh-bh-top { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 4px; }
+.pixh-bh-title { font-size: 13.5px; font-weight: 900; }
+.pixh-bh-sub { font-size: 11px; color: var(--muted); line-height: 1.38; }
+.pixh-bh-counter {
+  text-align: center;
+  padding: 7px 11px;
+  border-radius: 13px;
+  background: rgba(245, 158, 11, 0.16);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  flex-shrink: 0;
+}
+.pixh-bh-counter strong { display: block; font-size: 18px; font-weight: 900; color: #fbbf24; line-height: 1.1; }
+.pixh-bh-counter span { font-size: 9px; font-weight: 800; color: var(--muted); text-transform: uppercase; }
+
+.pixh-missions-list { display: flex; flex-direction: column; gap: 9px; }
+.pixh-dm-row {
+  padding: 11px 12px;
+  border-radius: 15px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.pixh-dm-row.done {
+  border-color: rgba(52, 211, 153, 0.65);
+  background: rgba(16, 185, 129, 0.14);
+}
+.pixh-dm-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.pixh-dm-left { display: flex; align-items: center; gap: 9px; min-width: 0; flex: 1; }
+.pixh-dm-icon {
+  width: 30px;
+  height: 30px;
+  border-radius: 10px;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.pixh-dm-row.done .pixh-dm-icon { background: rgba(16, 185, 129, 0.28); }
+.pixh-dm-text { min-width: 0; flex: 1; }
+.pixh-dm-label { font-size: 13px; font-weight: 800; line-height: 1.25; }
+.pixh-dm-sub { font-size: 10.5px; color: var(--muted); margin-top: 1px; }
+.pixh-dm-go {
+  border: 0;
+  padding: 7px 12px;
+  border-radius: 10px;
+  background: var(--accent);
+  color: var(--accent-text);
+  font-size: 11.5px;
+  font-weight: 800;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.pixh-dm-done {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: #34d399;
+  color: #042016;
+  flex-shrink: 0;
+}
+.pixh-dm-bar-row { display: flex; align-items: center; gap: 8px; }
+.pixh-dm-bar { flex: 1; height: 6px; border-radius: 999px; background: rgba(148, 163, 184, 0.24); overflow: hidden; }
+.pixh-dm-bar-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--accent), #818cf8); transition: width 0.35s ease; }
+.pixh-dm-row.done .pixh-dm-bar-fill { background: linear-gradient(90deg, #10b981, #fbbf24); }
+.pixh-dm-prog { font-size: 10.5px; font-weight: 800; color: var(--muted); font-variant-numeric: tabular-nums; }
