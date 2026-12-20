@@ -1641,7 +1641,13 @@ function ensureRankShareModal() {
   async function shareRankCardNative(btn) {
     const cv = modal.querySelector("#pixh-share-canvas");
     const game = (storeData?.games || []).find((g) => g.id === shareCardState.gameId);
-    const shareText = `I scored ${Number(shareCardState.score || 0).toLocaleString()} in ${game?.title || "PIXH Games"}! Can you beat me?`;
+    const liveGamesUrl = `${window.PIXH_CONFIG.LIBRARY_URL.replace(/\/+$/, "")}/#games`;
+    const scoreStr = Number(shareCardState.score || 0).toLocaleString();
+    const gameTitle = game?.title || "PIXH Games";
+    const headline = shareCardState.rank > 0
+      ? `I ranked #${shareCardState.rank} with ${scoreStr} pts in ${gameTitle} on PIXH Games! Can you beat me?`
+      : `I scored ${scoreStr} in ${gameTitle} on PIXH Games! Can you beat me?`;
+    const shareText = `${headline}\n\nTry live games & download the app:\n${liveGamesUrl}`;
     const fileName = `pixh-rank-${shareCardState.style}.png`;
     const plugins = window.Capacitor?.Plugins || {};
     vibrate(12);
