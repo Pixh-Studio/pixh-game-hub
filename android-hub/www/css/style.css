@@ -1,7 +1,7 @@
-/* Base Dark & Light Glassmorphism + Locked Arctic Blue Theme */
-:root, [data-mode="dark"] {
-  --bg-base: #090c16;
-  --glass-tint: 24, 34, 62;
+/* Base Light & Dark Glassmorphism + Locked Arctic Blue Theme */
+:root, [data-mode="light"] {
+  --bg-base: #eaf2ff;
+  --glass-tint: 255, 255, 255;
   --glass-alpha: 0.15;
   --glass-blur: 5px;
   --play-alpha: 35%;
@@ -15,20 +15,6 @@
   --orb-3: rgba(186, 230, 253, 0.32);
 
   --glass-bg: rgba(var(--glass-tint), var(--glass-alpha));
-  --glass-strong: rgba(18, 26, 48, 0.78);
-  --glass-border: rgba(255, 255, 255, 0.2);
-  --glass-specular: rgba(255, 255, 255, 0.36);
-  --rail-bg: rgba(255, 255, 255, 0.08);
-  --text: #f8fafc;
-  --muted: #cbd5e1;
-  --input-bg: rgba(15, 23, 42, 0.55);
-  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
-}
-
-[data-mode="light"] {
-  --bg-base: #eaf2ff;
-  --glass-tint: 255, 255, 255;
-  --glass-bg: rgba(var(--glass-tint), var(--glass-alpha));
   --glass-strong: rgba(255, 255, 255, 0.84);
   --glass-border: rgba(255, 255, 255, 0.78);
   --glass-specular: rgba(255, 255, 255, 0.94);
@@ -37,6 +23,20 @@
   --muted: #334155;
   --input-bg: rgba(255, 255, 255, 0.65);
   --shadow: 0 10px 28px rgba(30, 58, 138, 0.14);
+}
+
+[data-mode="dark"] {
+  --bg-base: #090c16;
+  --glass-tint: 24, 34, 62;
+  --glass-bg: rgba(var(--glass-tint), var(--glass-alpha));
+  --glass-strong: rgba(18, 26, 48, 0.78);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-specular: rgba(255, 255, 255, 0.36);
+  --rail-bg: rgba(255, 255, 255, 0.08);
+  --text: #f8fafc;
+  --muted: #cbd5e1;
+  --input-bg: rgba(15, 23, 42, 0.55);
+  --shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -1306,10 +1306,20 @@ body {
 }
 .pixh-share-actions button {
   flex: 1;
+  height: 44px;
+  padding: 0 14px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 7px;
+  font-size: 13.5px;
+  font-weight: 800;
+}
+.pixh-share-actions button svg,
+.pixh-mt-share svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
 /* Floating Game-Over Rank-Up / New High Score Toast */
