@@ -379,6 +379,7 @@ const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${e
 async function openGame(game) {
   window.__pixhActiveGameId = game.id;
   trackGamePlay(game.id);
+  recordMissionRound(game.id);
   showGameSplash(3500);
   const v = storeData?.updatedAt || Date.now();
   const sep = String(game.path).includes("?") ? "&" : "?";
@@ -730,7 +731,7 @@ function renderLeaderboard(entries) {
   const myName = getPixhPlayerName();
   const myAvatar = getPixhPlayerAvatar();
 
-  if (myNameEl) myNameEl.textContent = myName;
+  if (myNameEl) myNameEl.innerHTML = `${esc(myName)} ${renderStreakBadgeHtml(getActiveStreakDays(), true)}`;
   ensureLbAvatarPicker();
 
   if (!entries.length) {
@@ -762,6 +763,7 @@ function renderLeaderboard(entries) {
             <span class="lb-rank-dot">${rank}</span>
           </div>
           <div class="lb-pod-name">${esc(item.name)}</div>
+          ${renderStreakBadgeHtml(item.playerId === myId ? getActiveStreakDays() : Number(item.streakDays || 0), true)}
           <div class="lb-pod-score">${Number(item.score || 0).toLocaleString()}</div>
         </div>`;
     }).join("");
@@ -778,6 +780,7 @@ function renderLeaderboard(entries) {
           <span class="lb-row-avatar" style="background:${col};">${lbAvatarInner(item.name, avatarSrc)}</span>
           <div class="lb-row-info">
             <span class="lb-row-name">${esc(item.name)}</span>
+            ${renderStreakBadgeHtml(isMe ? getActiveStreakDays() : Number(item.streakDays || 0), true)}
             ${isMe ? `<span class="lb-you-tag">YOU</span>` : ""}
           </div>
           <span class="lb-row-score">${Number(item.score || 0).toLocaleString()}</span>
@@ -816,6 +819,7 @@ async function submitGameScore(gameId, rawScore) {
         playerId: getPixhPlayerId(),
         name: getPixhPlayerName(),
         avatar: getPixhPlayerAvatar(),
+        streakDays: getActiveStreakDays(),
         score
       })
     });
@@ -835,6 +839,7 @@ async function submitGameScore(gameId, rawScore) {
     }
   } catch {}
 
+  updateMissionsFromGameOver(gameId, score, newRank, prevRank);
   if (climbed || isNewBest) {
     showGameOverShareToast({
       gameId,
@@ -856,9 +861,7 @@ window.addEventListener("message", (event) => {
 
 el("lb-btn")?.addEventListener("click", () => {
   vibrate(10);
-  el("leaderboard-modal")?.classList.remove("hidden");
-  renderLbTabs();
-  if (lbActiveGameId) loadLeaderboard(lbActiveGameId);
+  openFullscreenLeaderboard();
 });
 
 lbQuery("close-lb", "#lb-close, .lb-close, [id*='close']")?.addEventListener("click", () => {
@@ -1370,7 +1373,8 @@ async function renderShareCardCanvas(canvas, { gameId, rank, score, style = "sto
 
     c.textBaseline = "alphabetic";
     c.fillStyle = "#ffffff";
-    cardFitText(c, tag, 114, 548, 450, 54, 30, 900, "left");
+    cardFitText(c, tag, 114, 540, 450, 54, 30, 900, "left");
+    cardDrawStreakBadge(c, 114, 562, getActiveStreakDays(), "left", 1.05);
 
     cardRoundRect(c, 114, 646, W - 228, 214, 38);
     c.fillStyle = "rgba(9, 12, 22, 0.56)";
@@ -1446,7 +1450,8 @@ async function renderShareCardCanvas(canvas, { gameId, rank, score, style = "sto
     c.fillText("PLAYER", 272, 754);
 
     c.fillStyle = "#ffffff";
-    cardFitText(c, tag, 272, 814, 390, 48, 26, 900, "left");
+    cardFitText(c, tag, 272, 804, 390, 48, 26, 900, "left");
+    cardDrawStreakBadge(c, 272, 822, getActiveStreakDays(), "left", 0.96);
 
     c.textAlign = "right";
     c.fillStyle = "rgba(255,255,255,0.68)";
@@ -1495,7 +1500,8 @@ async function renderShareCardCanvas(canvas, { gameId, rank, score, style = "sto
     cardDrawAvatar(c, 232, 1236, 66, rp.main, tag, pal, avatarImg);
     c.textBaseline = "alphabetic";
     c.fillStyle = "#ffffff";
-    cardFitText(c, tag, 328, 1254, 610, 54, 30, 900, "left");
+    cardFitText(c, tag, 328, 1244, 610, 54, 30, 900, "left");
+    cardDrawStreakBadge(c, 328, 1266, getActiveStreakDays(), "left", 1.15);
 
     cardRoundRect(c, 136, 1344, W - 272, 174, 36);
     c.fillStyle = "rgba(255,255,255,0.08)";
@@ -1807,3 +1813,500 @@ loadCatalog(!cachedCatalog);
 loadPlayStats();
 initPixhMiniClock();
 initPushNotifications();
+
+// === STEP 2 (LAYOUT 1): 100-DAY STREAK BADGES + UNIFIED FULL-SCREEN COMPETE HUB (MISSIONS + TOP 50) ===
+const PIXH_STREAK_TIERS = [
+  { min: 1,   max: 2,    icon: "⚡", tag: "SPARK",     cls: "pixh-sb-t1",  bg: "#38bdf8", fg: "#04131f" },
+  { min: 3,   max: 6,    icon: "🔥", tag: "ON FIRE",   cls: "pixh-sb-t2",  bg: "#fbbf24", fg: "#1c1006" },
+  { min: 7,   max: 13,   icon: "⚔️", tag: "STRIKER",   cls: "pixh-sb-t3",  bg: "#6366f1", fg: "#ffffff" },
+  { min: 14,  max: 20,   icon: "💎", tag: "ACE",       cls: "pixh-sb-t4",  bg: "#10b981", fg: "#042016" },
+  { min: 21,  max: 29,   icon: "🚀", tag: "BLAZER",    cls: "pixh-sb-t5",  bg: "#f97316", fg: "#ffffff" },
+  { min: 30,  max: 49,   icon: "👑", tag: "MASTER",    cls: "pixh-sb-t6",  bg: "#9333ea", fg: "#ffffff" },
+  { min: 50,  max: 69,   icon: "🌟", tag: "GRAND",     cls: "pixh-sb-t7",  bg: "#e11d48", fg: "#ffffff" },
+  { min: 70,  max: 89,   icon: "☄️", tag: "TITAN",     cls: "pixh-sb-t8",  bg: "#dc2626", fg: "#ffffff" },
+  { min: 90,  max: 99,   icon: "🔮", tag: "MYTHIC",    cls: "pixh-sb-t9",  bg: "#a855f7", fg: "#ffffff" },
+  { min: 100, max: 9999, icon: "🏆", tag: "CENTURION", cls: "pixh-sb-t10", bg: "#facc15", fg: "#0f172a" }
+];
+
+const BACK_ICON_SVG = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>`;
+
+let competeActiveTab = "missions"; // "missions" | "leaderboard"
+let lbNavDocked = false;
+
+function getLocalDayKey(offsetDays = 0) {
+  const d = new Date();
+  d.setDate(d.getDate() + offsetDays);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function getActiveStreakDays() {
+  const days = Number(localStorage.getItem("pixh_streak_days") || 0);
+  const lastDay = localStorage.getItem("pixh_streak_last_day") || "";
+  if (days <= 0 || !lastDay) return 0;
+  const today = getLocalDayKey(0);
+  const yesterday = getLocalDayKey(-1);
+  if (lastDay === today || lastDay === yesterday) return days;
+  localStorage.setItem("pixh_streak_days", "0");
+  return 0;
+}
+
+function getStreakTier(days) {
+  const d = Number(days || 0);
+  if (d <= 0) return null;
+  return PIXH_STREAK_TIERS.find((t) => d >= t.min && d <= t.max) || PIXH_STREAK_TIERS[PIXH_STREAK_TIERS.length - 1];
+}
+
+function renderStreakBadgeHtml(days, compact = false) {
+  const t = getStreakTier(days);
+  if (!t) return "";
+  return `<span class="pixh-streak-badge ${t.cls}${compact ? " is-compact" : ""}">${t.icon} ${days}d ${t.tag}</span>`;
+}
+
+function cardDrawStreakBadge(c, x, y, days, align = "left", scale = 1) {
+  const t = getStreakTier(days);
+  if (!t) return;
+  const label = `${t.icon} ${days}d ${t.tag}`;
+  c.save();
+  const fs = Math.round(20 * scale);
+  c.font = `900 ${fs}px system-ui, sans-serif`;
+  const tw = c.measureText(label).width;
+  const padX = Math.round(14 * scale);
+  const h = Math.round(34 * scale);
+  const w = tw + padX * 2;
+  const px = align === "center" ? x - w / 2 : (align === "right" ? x - w : x);
+  cardRoundRect(c, px, y, w, h, h / 2);
+  c.fillStyle = t.bg;
+  c.fill();
+  c.fillStyle = t.fg;
+  c.textAlign = "center";
+  c.textBaseline = "middle";
+  c.fillText(label, px + w / 2, y + h / 2 + 1);
+  c.restore();
+}
+
+function loadDailyMissionStore() {
+  const today = getLocalDayKey(0);
+  try {
+    const raw = JSON.parse(localStorage.getItem("pixh_daily_missions_v1") || "null");
+    if (raw && raw.day === today && raw.games) return raw;
+  } catch {}
+  const fresh = { day: today, games: {}, streakClaimed: false };
+  localStorage.setItem("pixh_daily_missions_v1", JSON.stringify(fresh));
+  return fresh;
+}
+
+function saveDailyMissionStore(data) {
+  localStorage.setItem("pixh_daily_missions_v1", JSON.stringify(data));
+}
+
+function getGameMissionState(store, gameId) {
+  if (!store.games[gameId]) {
+    const savedRank = Number(localStorage.getItem(`pixh_rank_${gameId}`) || 0);
+    const savedPb = Number(localStorage.getItem(`pixh_pb_${gameId}`) || 0);
+    const targetScore = savedPb > 0
+      ? Math.max(200, Math.round((savedPb * 1.1) / 25) * 25)
+      : 300;
+    store.games[gameId] = {
+      startRank: savedRank,
+      currentRank: savedRank,
+      todayBest: 0,
+      targetScore,
+      rounds: 0,
+      allNotified: false
+    };
+  }
+  return store.games[gameId];
+}
+
+function nextLeaderboardTier(rank) {
+  if (!rank || rank > 50) return 50;
+  if (rank > 30) return 30;
+  if (rank > 20) return 20;
+  if (rank > 10) return 10;
+  if (rank > 3) return 3;
+  return 1;
+}
+
+function computeGameMissions(game) {
+  const store = loadDailyMissionStore();
+  const s = getGameMissionState(store, game.id);
+  saveDailyMissionStore(store);
+
+  const tierTarget = nextLeaderboardTier(s.startRank);
+  const climbNeeded = s.startRank > 3 ? 3 : (s.startRank > 1 ? s.startRank - 1 : 0);
+  const climbGoalRank = s.startRank > 3 ? s.startRank - 3 : 1;
+  const passed = s.startRank > 0 && s.currentRank > 0 ? Math.max(0, s.startRank - s.currentRank) : 0;
+
+  const m1Done = s.todayBest >= s.targetScore;
+  const m2Done = s.startRank === 1
+    ? s.todayBest >= s.targetScore
+    : (s.startRank === 0 ? (s.currentRank > 0 && s.currentRank <= 50) : passed >= climbNeeded);
+  const m3Done = s.currentRank > 0 && s.currentRank <= tierTarget;
+  const m4Done = s.rounds >= 3;
+
+  return [
+    {
+      id: "score",
+      icon: "🎯",
+      label: `Score ${s.targetScore.toLocaleString()}+ in one run`,
+      sub: `Daily score target · ${game.title}`,
+      pct: Math.min(100, Math.round((s.todayBest / Math.max(1, s.targetScore)) * 100)),
+      prog: `${s.todayBest.toLocaleString()}/${s.targetScore.toLocaleString()}`,
+      done: m1Done
+    },
+    {
+      id: "climb",
+      icon: "🚀",
+      label: s.startRank === 0
+        ? "Enter the Global Top 50"
+        : (s.startRank === 1 ? "Defend #1 with a daily target run" : `Pass ${climbNeeded} player${climbNeeded > 1 ? "s" : ""} above you`),
+      sub: s.startRank > 1 ? `Climb #${s.startRank} → #${climbGoalRank} on Leaderboard` : "Global Leaderboard rivalry",
+      pct: s.startRank === 0 ? (m2Done ? 100 : 0) : Math.min(100, Math.round((passed / Math.max(1, climbNeeded)) * 100)),
+      prog: s.startRank === 0 ? (m2Done ? "In Top 50" : "0/1") : `${Math.min(passed, climbNeeded)}/${climbNeeded}`,
+      done: m2Done
+    },
+    {
+      id: "tier",
+      icon: "🏆",
+      label: tierTarget === 1 ? "Claim #1 on the Leaderboard" : `Reach Top ${tierTarget} on Leaderboard`,
+      sub: s.currentRank > 0 ? `Currently #${s.currentRank}` : "Post a score to enter rankings",
+      pct: m3Done ? 100 : (s.currentRank > 0 ? Math.max(15, Math.min(90, Math.round((tierTarget / s.currentRank) * 100))) : 0),
+      prog: m3Done ? `Top ${tierTarget}!` : (s.currentRank > 0 ? `#${s.currentRank} → #${tierTarget}` : "0/1"),
+      done: m3Done
+    },
+    {
+      id: "rounds",
+      icon: "🎮",
+      label: "Play 3 rounds today",
+      sub: `Daily activity · ${game.title}`,
+      pct: Math.min(100, Math.round((s.rounds / 3) * 100)),
+      prog: `${Math.min(s.rounds, 3)}/3`,
+      done: m4Done
+    }
+  ];
+}
+
+function checkAndAwardDailyStreak(gameId) {
+  const game = (storeData?.games || []).find((g) => g.id === gameId);
+  if (!game) return;
+  const missions = computeGameMissions(game);
+  if (!missions.every((m) => m.done)) return;
+
+  const store = loadDailyMissionStore();
+  const s = getGameMissionState(store, gameId);
+  const today = getLocalDayKey(0);
+  const yesterday = getLocalDayKey(-1);
+
+  if (!store.streakClaimed) {
+    const prevLast = localStorage.getItem("pixh_streak_last_day") || "";
+    const prevDays = Number(localStorage.getItem("pixh_streak_days") || 0);
+    const nextDays = prevLast === yesterday ? prevDays + 1 : (prevLast === today ? Math.max(1, prevDays) : 1);
+    localStorage.setItem("pixh_streak_days", String(nextDays));
+    localStorage.setItem("pixh_streak_last_day", today);
+    store.streakClaimed = true;
+    s.allNotified = true;
+    saveDailyMissionStore(store);
+
+    const tier = getStreakTier(nextDays);
+    showMissionBannerToast(
+      `STREAK BADGE UNLOCKED · ${nextDays} DAY${nextDays > 1 ? "S" : ""}`,
+      `${tier.icon} ${tier.tag} Active Everywhere!`,
+      "Showing on Home, Compete Hub & Rank Cards while your streak stays alive."
+    );
+  } else if (!s.allNotified) {
+    s.allNotified = true;
+    saveDailyMissionStore(store);
+    showMissionBannerToast("ALL MISSIONS CLEAR!", `${game.title} Completed`, "Your daily streak is locked in for today.");
+  }
+  syncCompeteNavBadge();
+}
+
+function recordMissionRound(gameId) {
+  if (!gameId) return;
+  const store = loadDailyMissionStore();
+  const s = getGameMissionState(store, gameId);
+  s.rounds += 1;
+  saveDailyMissionStore(store);
+  checkAndAwardDailyStreak(gameId);
+  syncCompeteNavBadge();
+}
+
+function updateMissionsFromGameOver(gameId, score, newRank, prevRank) {
+  if (!gameId) return;
+  const store = loadDailyMissionStore();
+  const s = getGameMissionState(store, gameId);
+  s.todayBest = Math.max(s.todayBest, Number(score || 0));
+  if (newRank > 0) {
+    if (s.startRank === 0 && prevRank > 0) s.startRank = prevRank;
+    s.currentRank = newRank;
+  }
+  saveDailyMissionStore(store);
+  checkAndAwardDailyStreak(gameId);
+  syncCompeteNavBadge();
+  if (el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden") && competeActiveTab === "missions") {
+    renderCompeteMissionsTab();
+  }
+}
+
+function showMissionBannerToast(badge, title, sub) {
+  hideGameOverShareToast();
+  const toast = document.createElement("div");
+  toast.id = "pixh-milestone-toast";
+  toast.className = "pixh-milestone-toast";
+  toast.innerHTML = `
+    <div class="pixh-mt-info">
+      <span class="pixh-mt-badge">${esc(badge)}</span>
+      <div class="pixh-mt-title">${esc(title)}</div>
+      <div class="pixh-mt-sub">${esc(sub)}</div>
+    </div>
+    <div class="pixh-mt-btns">
+      <button type="button" class="pixh-mt-share">Compete</button>
+      <button type="button" class="pixh-mt-close" aria-label="Dismiss">✕</button>
+    </div>
+  `;
+  toast.querySelector(".pixh-mt-share").onclick = () => {
+    hideGameOverShareToast();
+    openFullscreenLeaderboard("missions");
+  };
+  toast.querySelector(".pixh-mt-close").onclick = hideGameOverShareToast;
+  document.body.appendChild(toast);
+  milestoneToastTimer = setTimeout(hideGameOverShareToast, 7000);
+}
+
+// === Home Navbar: Keep Only 3 Clean Right Icons + Live Dot on 🏆 + Streak Pill on Logo ===
+function syncCompeteNavBadge() {
+  const streak = getActiveStreakDays();
+  const lbBtn = el("lb-btn");
+  if (lbBtn) {
+    lbBtn.classList.add("pixh-compete-nav-btn");
+    lbBtn.title = "Daily Missions & Leaderboard";
+    let dot = el("compete-nav-dot");
+    if (!dot) {
+      dot = document.createElement("span");
+      dot.id = "compete-nav-dot";
+      dot.className = "pixh-nav-dot hidden";
+      lbBtn.appendChild(dot);
+    }
+    const liveGames = (storeData?.games || []).filter((g) => g.status === "live");
+    const firstGame = liveGames[0];
+    const remaining = firstGame ? computeGameMissions(firstGame).filter((m) => !m.done).length : 0;
+    if (streak > 0 && remaining === 0) {
+      dot.textContent = "🔥";
+      dot.classList.remove("hidden");
+      dot.classList.add("streak-on");
+    } else if (remaining > 0) {
+      dot.textContent = String(remaining);
+      dot.classList.remove("hidden", "streak-on");
+    } else {
+      dot.classList.add("hidden");
+    }
+  }
+
+  const brand = document.querySelector("#store-topbar .pixh-header-brand");
+  if (brand) {
+    let slot = el("home-streak-badge-slot");
+    if (!slot) {
+      slot = document.createElement("span");
+      slot.id = "home-streak-badge-slot";
+      slot.className = "pixh-home-streak-slot";
+      brand.appendChild(slot);
+    }
+    slot.innerHTML = renderStreakBadgeHtml(streak, true);
+  }
+}
+
+// === Unified Full-Screen 🏆 Compete Hub (Daily Missions + Global Top 50 Inside One Page) ===
+function renderCompeteMissionsTab() {
+  const wrap = el("compete-missions-panel");
+  if (!wrap) return;
+  const liveGames = (storeData?.games || []).filter((g) => g.status === "live");
+  if (!liveGames.length) {
+    wrap.innerHTML = `<div class="lb-empty"><strong>No live games yet</strong></div>`;
+    return;
+  }
+  const activeGame = liveGames.find((g) => g.id === lbActiveGameId) || liveGames[0];
+  const streak = getActiveStreakDays();
+  const nextTier = PIXH_STREAK_TIERS.find((t) => t.min > streak);
+  const missions = computeGameMissions(activeGame);
+
+  wrap.innerHTML = `
+    <div class="pixh-badge-hero${streak > 0 ? " is-active" : ""}">
+      <div class="pixh-bh-info">
+        <div class="pixh-bh-top">
+          <span class="pixh-bh-title">${streak > 0 ? "Streak Badge Active" : "Unlock Streak Badge"}</span>
+          ${renderStreakBadgeHtml(streak)}
+        </div>
+        <div class="pixh-bh-sub">${streak > 0
+          ? `Active on Home, Leaderboard & Rank Cards while your streak remains.${nextTier ? ` Next tier at ${nextTier.min}d (${nextTier.icon} ${nextTier.tag}).` : " Max 100d tier reached!"}`
+          : "Complete all 4 missions in any game today to unlock your 100-day tier badge everywhere."}</div>
+      </div>
+      <div class="pixh-bh-counter">
+        <strong>${streak}</strong>
+        <span>Days</span>
+      </div>
+    </div>
+    <div class="pixh-missions-list">
+      ${missions.map((m) => `
+        <div class="pixh-dm-row${m.done ? " done" : ""}">
+          <div class="pixh-dm-top">
+            <div class="pixh-dm-left">
+              <div class="pixh-dm-icon">${m.done ? "✓" : m.icon}</div>
+              <div class="pixh-dm-text">
+                <div class="pixh-dm-label">${esc(m.label)}</div>
+                <div class="pixh-dm-sub">${esc(m.sub)}</div>
+              </div>
+            </div>
+            ${m.done
+              ? `<span class="pixh-dm-done">DONE</span>`
+              : `<button type="button" class="pixh-dm-go" data-play-mission="${esc(activeGame.id)}">▶ Go</button>`}
+          </div>
+          <div class="pixh-dm-bar-row">
+            <div class="pixh-dm-bar"><div class="pixh-dm-bar-fill" style="width:${m.pct}%;"></div></div>
+            <span class="pixh-dm-prog">${esc(m.prog)}</span>
+          </div>
+        </div>
+      `).join("")}
+    </div>
+  `;
+
+  wrap.querySelectorAll("[data-play-mission]").forEach((b) => {
+    b.onclick = () => {
+      vibrate(12);
+      el("leaderboard-modal")?.classList.add("hidden");
+      openGame(activeGame);
+    };
+  });
+}
+
+function setCompeteHubTab(tab) {
+  competeActiveTab = tab === "leaderboard" ? "leaderboard" : "missions";
+  const modal = el("leaderboard-modal");
+  if (!modal) return;
+  modal.querySelectorAll("#compete-hub-seg button").forEach((b) => {
+    b.classList.toggle("active", b.dataset.tab === competeActiveTab);
+  });
+  const missionsPanel = el("compete-missions-panel");
+  const podiumEl = lbQuery("lb-podium", ".lb-podium, [id*='podium']");
+  const listEl = lbQuery("lb-list", ".lb-list, .lb-rank-list, [id*='rank-list'], [id*='lb-list']");
+  const myDock = lbQuery("lb-my-dock", ".lb-my-dock, .lb-me-bar");
+  const isMissions = competeActiveTab === "missions";
+
+  if (missionsPanel) missionsPanel.classList.toggle("hidden", !isMissions);
+  if (podiumEl) podiumEl.classList.toggle("hidden", isMissions);
+  if (listEl) listEl.classList.toggle("hidden", isMissions);
+  if (myDock) myDock.classList.toggle("hidden", isMissions);
+
+  if (isMissions) {
+    renderCompeteMissionsTab();
+  } else if (lbActiveGameId) {
+    loadLeaderboard(lbActiveGameId);
+  }
+}
+
+function upgradeLeaderboardToFullscreen() {
+  const modal = el("leaderboard-modal");
+  if (!modal || modal.dataset.fsUpgraded === "1") return;
+  modal.dataset.fsUpgraded = "1";
+  modal.classList.add("pixh-lb-fullscreen");
+
+  const sheet = modal.querySelector(".lb-sheet, .sheet");
+  const head = sheet?.querySelector(".sheet-head");
+  const tabs = lbQuery("lb-game-tabs", ".lb-game-tabs, [id*='game-tabs']");
+  const podium = lbQuery("lb-podium", ".lb-podium, [id*='podium']");
+  if (!sheet || !head || !tabs) return;
+
+  // Sticky Top Navbar (Back on Left, Title / Docked Game Tag Rail in Center)
+  head.classList.add("pixh-fs-nav", "pixh-lb-fs-nav");
+  head.innerHTML = `
+    <div class="pixh-fs-left">
+      <button type="button" class="icon-btn glass-chip" id="lb-fs-back" aria-label="Back">${BACK_ICON_SVG}</button>
+    </div>
+    <div class="pixh-fs-mid">
+      <div class="pixh-fs-title-wrap">
+        <div class="pixh-fs-title">Compete Hub</div>
+        <div class="pixh-fs-sub">Daily Missions &amp; Global Top 50</div>
+      </div>
+      <div class="pixh-fs-dock-slot" id="lb-dock-slot"></div>
+    </div>
+  `;
+  head.querySelector("#lb-fs-back").onclick = () => { vibrate(8); modal.classList.add("hidden"); };
+
+  // Segmented 2-Tab Switch: 🎯 Daily Missions | 🏆 Global Top 50
+  const seg = document.createElement("div");
+  seg.id = "compete-hub-seg";
+  seg.className = "pixh-hub-seg";
+  seg.innerHTML = `
+    <button type="button" class="active" data-tab="missions">🎯 Daily Missions</button>
+    <button type="button" data-tab="leaderboard">🏆 Global Top 50</button>
+  `;
+  seg.querySelectorAll("button").forEach((b) => {
+    b.onclick = () => { vibrate(8); setCompeteHubTab(b.dataset.tab); };
+  });
+  head.insertAdjacentElement("afterend", seg);
+
+  // Wrap game tabs in scroll-docking host (shared by BOTH Missions & Leaderboard!)
+  const host = document.createElement("div");
+  host.id = "lb-tag-host";
+  host.className = "pixh-fs-tag-host";
+  tabs.parentElement.insertBefore(host, tabs);
+  host.appendChild(tabs);
+
+  // Missions Panel right below game tabs
+  const missionsPanel = document.createElement("div");
+  missionsPanel.id = "compete-missions-panel";
+  missionsPanel.className = "pixh-compete-missions-panel";
+  host.insertAdjacentElement("afterend", missionsPanel);
+
+  // Scroll-docking handler with hysteresis dead-zone
+  sheet.addEventListener("scroll", () => {
+    const dockAt = 78;
+    const undockAt = 46;
+    const y = sheet.scrollTop;
+    let next = lbNavDocked;
+    if (!lbNavDocked && y >= dockAt) next = true;
+    else if (lbNavDocked && y <= undockAt) next = false;
+    if (next !== lbNavDocked) {
+      lbNavDocked = next;
+      const prevLeft = tabs.scrollLeft;
+      head.classList.toggle("is-docked", next);
+      (next ? el("lb-dock-slot") : host).appendChild(tabs);
+      tabs.scrollLeft = prevLeft;
+    }
+  }, { passive: true });
+}
+
+function openFullscreenLeaderboard(defaultTab) {
+  const modal = el("leaderboard-modal");
+  if (!modal) return;
+  upgradeLeaderboardToFullscreen();
+  modal.classList.remove("hidden");
+  const sheet = modal.querySelector(".lb-sheet, .sheet");
+  if (sheet) sheet.scrollTop = 0;
+  if (lbNavDocked) {
+    lbNavDocked = false;
+    modal.querySelector(".pixh-lb-fs-nav")?.classList.remove("is-docked");
+    const tabs = lbQuery("lb-game-tabs", ".lb-game-tabs, [id*='game-tabs']");
+    if (tabs) el("lb-tag-host")?.appendChild(tabs);
+  }
+  renderLbTabs();
+  // Ensure switching game tabs also refreshes Daily Missions + auto-centers tapped pill
+  const tabsWrap = lbQuery("lb-game-tabs", ".lb-game-tabs, [id*='game-tabs']");
+  if (tabsWrap) {
+    tabsWrap.querySelectorAll("button").forEach((b) => {
+      const origClick = b.onclick;
+      b.onclick = () => {
+        if (origClick) origClick();
+        b.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+        if (competeActiveTab === "missions") renderCompeteMissionsTab();
+      };
+    });
+  }
+  setCompeteHubTab(defaultTab || competeActiveTab || "missions");
+}
+
+syncCompeteNavBadge();
+const _origApplyCatalogForCompete = applyCatalog;
+applyCatalog = function(data) {
+  _origApplyCatalogForCompete(data);
+  syncCompeteNavBadge();
+};
