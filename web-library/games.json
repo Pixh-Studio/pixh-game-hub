@@ -60,20 +60,20 @@
       "badge": ""
     },
     {
-      "id": "next-game",
-      "title": "The Gen-Z Penguin(3D) Open-World",
+      "id": "the-gen-z-penguin-3d",
+      "title": "The Gen-Z Penguin(3D)",
       "icon": "🔒",
-      "path": "",
+      "path": "games/the-gen-z-penguin-3d/index.html",
       "orientation": "auto",
-      "status": "soon",
-      "new": false,
+      "status": "live",
+      "new": true,
       "tags": [
         "3D",
         "Upcoming",
         "Open world"
       ],
-      "banner": "",
-      "badge": "upcoming"
+      "banner": "games/the-gen-z-penguin-3d/banner.png",
+      "badge": "new"
     },
     {
       "id": "new-game-4",
@@ -93,5 +93,5 @@
       "badge": "upcoming"
     }
   ],
-  "updatedAt": 1797760080663
+  "updatedAt": 1797870559205
 }
