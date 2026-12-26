@@ -34,7 +34,7 @@ jobs:
         run: |
           npm install
           CAP_MAJOR=$(node -p "require('./node_modules/@capacitor/core/package.json').version.split('.')[0]" 2>/dev/null || echo 6)
-          npm install --no-audit --no-fund "@capacitor/share@${CAP_MAJOR}" "@capacitor/filesystem@${CAP_MAJOR}"
+          npm install --no-audit --no-fund "@capacitor/share@${CAP_MAJOR}" "@capacitor/filesystem@${CAP_MAJOR}" "@capacitor/local-notifications@${CAP_MAJOR}"
           if [ ! -d "android" ]; then npx cap add android; fi
           if [ -f "google-services.json" ]; then
             cp google-services.json android/app/google-services.json
