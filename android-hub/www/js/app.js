@@ -2881,7 +2881,7 @@ function checkAndShowPostQuitPopup(clipInfo) {
       <video id="pixh-qp-video" src="${clipInfo.url}" playsinline autoplay loop muted></video>
       <div class="pixh-qp-stage-top">
         <span class="pixh-qp-float-badge">${badgeText}</span>
-        ${clipInfo.sizeMb ? `<span class="pixh-qp-float-meta">${clipInfo.sizeMb} MB</span>` : ""}
+        ${clipInfo.sizeMb ? `<span class="pixh-qp-float-meta">${(clipInfo.ext || "mp4").toUpperCase()} · ${clipInfo.sizeMb} MB</span>` : ""}
       </div>
       <button type="button" class="pixh-qp-mute-btn" id="pixh-qp-mute" aria-label="Toggle sound">🔇</button>
     </div>` : `
@@ -2893,7 +2893,6 @@ function checkAndShowPostQuitPopup(clipInfo) {
 
   pop.innerHTML = `
     <div class="pixh-qp-sheet" role="dialog" aria-modal="true" aria-label="${esc(headline)}">
-      <div class="pixh-qp-grab" aria-hidden="true"></div>
       <div class="pixh-qp-toprow">
         <div class="pixh-qp-copy">
           <div class="pixh-qp-title">${headline}</div>
@@ -3100,11 +3099,15 @@ function pixhFinalizeClipBlob(game, blob) {
   }
   const url = URL.createObjectURL(blob);
   pixhRecState.lastClipUrl = url;
+  const mimeType = String(blob.type || "video/mp4").split(";")[0];
+  const ext = mimeType.includes("mp4") ? "mp4" : "webm";
   const clipInfo = {
     gameId: game?.id || "pixh",
     title: game?.title || "PIXH Game",
     blob,
     url,
+    mimeType,
+    ext,
     sizeMb: (blob.size / (1024 * 1024)).toFixed(2),
     createdAt: Date.now()
   };
@@ -3264,9 +3267,11 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     }
   }
 
-  const isPortrait = window.innerHeight > window.innerWidth;
-  const W = isPortrait ? 540 : 960;
-  const H = isPortrait ? 960 : 540;
+  const initW = sourceCanvas?.width || displayVideo?.videoWidth || window.innerWidth;
+  const initH = sourceCanvas?.height || displayVideo?.videoHeight || window.innerHeight;
+  const isPortrait = initH >= initW;
+  const W = isPortrait ? 720 : 1280;
+  const H = isPortrait ? 1280 : 720;
   const compCanvas = document.createElement("canvas");
   compCanvas.dataset.pixhComp = "1";
   compCanvas.width = W;
@@ -3295,11 +3300,22 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     compCtx.fillStyle = bg;
     compCtx.fillRect(0, 0, W, H);
 
-    const padX = isPortrait ? 20 : 26;
-    const topBar = isPortrait ? 104 : 52;
-    const botBar = isPortrait ? 96 : 44;
-    const vx = padX, vy = topBar, vw = W - padX * 2, vh = H - topBar - botBar;
-    const cut = 16;
+    const padX = isPortrait ? 24 : 32;
+    const topBar = isPortrait ? 104 : 64;
+    const botBar = isPortrait ? 86 : 54;
+    const maxW = W - padX * 2;
+    const maxH = H - topBar - botBar;
+    const srcEl = (displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0)
+      ? displayVideo
+      : findGameSourceCanvas();
+    const sw0 = Math.max(1, srcEl ? (srcEl.videoWidth || srcEl.width || maxW) : maxW);
+    const sh0 = Math.max(1, srcEl ? (srcEl.videoHeight || srcEl.height || maxH) : maxH);
+    const scale = Math.min(maxW / sw0, maxH / sh0);
+    const vw = Math.round(sw0 * scale);
+    const vh = Math.round(sh0 * scale);
+    const vx = Math.round((W - vw) / 2);
+    const vy = Math.round(topBar + (maxH - vh) / 2);
+    const cut = isPortrait ? 18 : 16;
 
     compCtx.save();
     compCtx.beginPath();
@@ -3310,18 +3326,8 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     compCtx.closePath();
     compCtx.clip();
 
-    const srcEl = (displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0)
-      ? displayVideo
-      : findGameSourceCanvas();
     if (srcEl) {
-      const sw0 = srcEl.videoWidth || srcEl.width || vw;
-      const sh0 = srcEl.videoHeight || srcEl.height || vh;
-      const srcR = sw0 / Math.max(1, sh0);
-      const dstR = vw / Math.max(1, vh);
-      let sx = 0, sy = 0, sw = sw0, sh = sh0;
-      if (srcR > dstR) { sw = sh0 * dstR; sx = (sw0 - sw) / 2; }
-      else { sh = sw0 / dstR; sy = (sh0 - sh) / 2; }
-      try { compCtx.drawImage(srcEl, sx, sy, sw, sh, vx, vy, vw, vh); } catch {}
+      try { compCtx.drawImage(srcEl, 0, 0, sw0, sh0, vx, vy, vw, vh); } catch {}
     }
     compCtx.restore();
 
@@ -3393,11 +3399,20 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
 
   try {
     const stream = compCanvas.captureStream(30);
-    const mime = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
-    const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2200000 }) : new MediaRecorder(stream);
+    const mime = [
+      "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
+      "video/mp4;codecs=avc1.42E01E",
+      "video/mp4;codecs=h264",
+      "video/mp4",
+      "video/webm;codecs=vp8",
+      "video/webm;codecs=vp9",
+      "video/webm"
+    ].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || "";
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3200000 }) : new MediaRecorder(stream);
     mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) pixhRecState.chunks.push(e.data); };
     mr.onstop = () => {
-      const blob = new Blob(pixhRecState.chunks, { type: mime || "video/webm" });
+      const finalMime = (mr.mimeType || mime || "video/mp4").split(";")[0];
+      const blob = new Blob(pixhRecState.chunks, { type: finalMime });
       pixhFinalizeClipBlob(game, blob);
     };
     pixhRecState.recorder = mr;
@@ -3591,12 +3606,27 @@ async function pixhBlobToBase64(blob) {
   });
 }
 
-async function pixhRecSaveClipToDevice(clipInfo) {
-  const filename = `PIXH_${String(clipInfo.gameId || "clip").replace(/[^a-z0-9_-]/gi, "")}_${Date.now()}.webm`;
+async function pixhRecSaveClipToDevice(clipInfo, opts) {
+  const ext = clipInfo.ext || (String(clipInfo.mimeType || clipInfo.blob?.type || "").includes("mp4") ? "mp4" : "webm");
+  const filename = `PIXH_${String(clipInfo.gameId || "clip").replace(/[^a-z0-9_-]/gi, "")}_${Date.now()}.${ext}`;
+  const silent = !!opts?.silent;
   try {
     const FS = window.Capacitor?.Plugins?.Filesystem;
     if (FS?.writeFile) {
       const b64 = await pixhBlobToBase64(clipInfo.blob);
+      // 1) Try Movies/PIXH_Clips in EXTERNAL_STORAGE so Android Gallery indexes it directly
+      try {
+        const res = await FS.writeFile({
+          path: `Movies/PIXH_Clips/${filename}`,
+          data: b64,
+          directory: "EXTERNAL_STORAGE",
+          recursive: true
+        });
+        clipInfo.nativeUri = res.uri;
+        if (!silent) showToast?.(`Saved to Movies/PIXH_Clips (${ext.toUpperCase()})!`);
+        return res.uri;
+      } catch {}
+      // 2) Scoped-storage safe fallback: Documents/PIXH_Clips
       const res = await FS.writeFile({
         path: `PIXH_Clips/${filename}`,
         data: b64,
@@ -3604,7 +3634,7 @@ async function pixhRecSaveClipToDevice(clipInfo) {
         recursive: true
       });
       clipInfo.nativeUri = res.uri;
-      showToast?.("Saved to Documents/PIXH_Clips!");
+      if (!silent) showToast?.(`Saved to Documents/PIXH_Clips (${ext.toUpperCase()})!`);
       return res.uri;
     }
   } catch {}
@@ -3612,25 +3642,41 @@ async function pixhRecSaveClipToDevice(clipInfo) {
   a.href = clipInfo.url;
   a.download = filename;
   a.click();
-  showToast?.("Clip downloaded!");
+  if (!silent) showToast?.(`Clip downloaded (.${ext})!`);
   return null;
 }
 
 async function pixhRecShareClipNative(clipInfo) {
+  const ext = clipInfo.ext || (String(clipInfo.mimeType || clipInfo.blob?.type || "").includes("mp4") ? "mp4" : "webm");
+  const mime = clipInfo.mimeType || (ext === "mp4" ? "video/mp4" : "video/webm");
+  const filename = `PIXH_${String(clipInfo.gameId || "clip").replace(/[^a-z0-9_-]/gi, "")}.${ext}`;
   try {
     const Share = window.Capacitor?.Plugins?.Share;
-    if (Share?.share) {
-      let uri = clipInfo.nativeUri;
-      if (!uri) uri = await pixhRecSaveClipToDevice(clipInfo);
+    const FS = window.Capacitor?.Plugins?.Filesystem;
+    if (Share?.share && FS?.writeFile) {
+      // Write to CACHE so Capacitor FileProvider can always attach the video to WhatsApp/Instagram/Gallery
+      let shareUri = clipInfo.cacheUri;
+      if (!shareUri) {
+        const b64 = await pixhBlobToBase64(clipInfo.blob);
+        const res = await FS.writeFile({
+          path: `PIXH_Share/${filename}`,
+          data: b64,
+          directory: "CACHE",
+          recursive: true
+        });
+        shareUri = res.uri;
+        clipInfo.cacheUri = shareUri;
+      }
       await Share.share({
         title: `${clipInfo.title} · PIXH Highlight`,
         text: `Check out my gameplay clip from ${clipInfo.title} on PIXH Games Store! 🎮🔥`,
-        url: uri || "https://pixh-game-hub.pixhstudio.workers.dev/#games"
+        files: [shareUri],
+        dialogTitle: "Share PIXH Highlight"
       });
       return;
     }
     if (navigator.share) {
-      const file = new File([clipInfo.blob], `PIXH_${clipInfo.gameId}.webm`, { type: "video/webm" });
+      const file = new File([clipInfo.blob], filename, { type: mime });
       if (navigator.canShare?.({ files: [file] })) {
         await navigator.share({ title: clipInfo.title, files: [file] });
         return;
