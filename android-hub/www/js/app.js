@@ -354,10 +354,17 @@ function renderGames() {
 
 const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${esc(t)}</span>`).join("");
 
+    const cardPb = Number(localStorage.getItem(`pixh_pb_${game.id}`) || 0);
+    const cardRk = Number(localStorage.getItem(`pixh_rank_${game.id}`) || 0);
+    const pbPillHtml = isLive && (cardPb > 0 || cardRk > 0)
+      ? `<span class="card-pb-badge">🏆 ${cardRk > 0 ? `<b>#${cardRk}</b> · ` : ""}PB ${cardPb.toLocaleString()}</span>`
+      : "";
+
     card.innerHTML = `
       <div class="card-poster">
         ${posterHtml}
         ${badgeHtml}
+        ${pbPillHtml}
       </div>
       <div class="card-body">
         <h4>${esc(game.title)}</h4>
@@ -368,9 +375,8 @@ const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${e
       </div>
     `;
     card.onclick = () => {
-      if (!isLive) return;
       vibrate(14);
-      openGame(game);
+      openGameDetail(game);
     };
     grid.appendChild(card);
   });
@@ -406,6 +412,7 @@ async function closeGame() {
     await Plugins.StatusBar?.hide();
     await Plugins.ScreenOrientation?.unlock();
   } catch {}
+  try { checkAndShowPostQuitPopup(); } catch {}
 }
 
 function resetEdgeExit() {
@@ -472,6 +479,10 @@ Plugins.App?.addListener("backButton", () => {
         el("back-toast").classList.add("hidden");
       }, 2000);
     }
+  } else if (el("pixh-quit-popup") && !el("pixh-quit-popup").classList.contains("hidden")) {
+    closePostQuitPopup();
+  } else if (el("pixh-game-detail-page") && !el("pixh-game-detail-page").classList.contains("hidden")) {
+    closeGameDetail();
   } else if (el("leaderboard-modal") && !el("leaderboard-modal").classList.contains("hidden")) {
     el("leaderboard-modal").classList.add("hidden");
   } else if (!el("settings-modal").classList.contains("hidden")) {
@@ -806,7 +817,11 @@ async function submitGameScore(gameId, rawScore) {
   const prevBest = Number(localStorage.getItem(pbKey) || 0);
   const prevRank = Number(localStorage.getItem(rankKey) || 0);
   const isNewBest = score > prevBest;
-  if (isNewBest) localStorage.setItem(pbKey, String(score));
+  if (isNewBest) {
+    localStorage.setItem(pbKey, String(score));
+    const gObj = (storeData?.games || []).find((x) => x.id === gameId);
+    window.__pixhSessionRecordHit = { gameId, title: gObj?.title || gameId, score };
+  }
 
   let newRank = prevRank;
   let climbed = false;
@@ -2310,3 +2325,480 @@ applyCatalog = function(data) {
   _origApplyCatalogForCompete(data);
   syncCompeteNavBadge();
 };
+
+// === STAGE 1: FULL-SCREEN GAME DETAIL PAGE (PORTRAIT + LANDSCAPE) + POST-QUIT RECORD POPUP ===
+window.__pixhAutoRecordNextRun = false;
+window.__pixhActiveDetailGame = null;
+window.__pixhSessionRecordHit = null;
+
+function getDefaultControlsForGame(game) {
+  if (Array.isArray(game.controls) && game.controls.length) return game.controls;
+  const t = `${game.id || ""} ${game.title || ""}`.toLowerCase();
+  if (t.includes("penguin") && t.includes("3d")) {
+    return [
+      { key: "🕹️ Left Thumb", desc: "Move & steer across glacier islands" },
+      { key: "⬆️ Jump / Double", desc: "Leap cleanly over ice gaps" },
+      { key: "⚡ Belly Slide", desc: "Boost speed down snowy slopes" },
+      { key: "🎥 REC Toggle", desc: "Capture PIXH-bordered clip" }
+    ];
+  }
+  if (t.includes("penguin")) {
+    return [
+      { key: "👆 Tap / Swipe Up", desc: "Jump over icy obstacles" },
+      { key: "👇 Swipe Down", desc: "Duck & slide under barriers" },
+      { key: "✨ Collect Coins", desc: "Build combos & boost score" },
+      { key: "🎥 REC Toggle", desc: "Capture PIXH-bordered clip" }
+    ];
+  }
+  if (t.includes("aura")) {
+    return [
+      { key: "👆 Tap / Hold", desc: "Charge & harvest pure aura" },
+      { key: "⚡ Combo Timing", desc: "Chain streaks for bonus points" },
+      { key: "🏆 Daily Missions", desc: "Complete 4 targets for streak" },
+      { key: "🎥 REC Toggle", desc: "Capture PIXH-bordered clip" }
+    ];
+  }
+  return [
+    { key: "👆 Touch / Swipe", desc: "Responsive mobile controls" },
+    { key: "🎯 Score Combos", desc: "Beat your Personal Best" },
+    { key: "🏆 Global Top 50", desc: "Climb live leaderboards" },
+    { key: "🎥 REC Toggle", desc: "Capture PIXH-bordered clip" }
+  ];
+}
+
+function loadLocalMoments(gameId) {
+  try { return JSON.parse(localStorage.getItem(`pixh_moments_${gameId}`) || "[]"); } catch { return []; }
+}
+function saveLocalMoments(gameId, list) {
+  try { localStorage.setItem(`pixh_moments_${gameId}`, JSON.stringify(list.slice(0, 20))); } catch {}
+}
+function loadLocalReviews(gameId) {
+  try { return JSON.parse(localStorage.getItem(`pixh_reviews_${gameId}`) || "[]"); } catch { return []; }
+}
+function saveLocalReviews(gameId, list) {
+  try { localStorage.setItem(`pixh_reviews_${gameId}`, JSON.stringify(list.slice(0, 30))); } catch {}
+}
+
+function ensureGameDetailShell() {
+  let page = el("pixh-game-detail-page");
+  if (page) return page;
+  page = document.createElement("section");
+  page.id = "pixh-game-detail-page";
+  page.className = "pixh-gd-overlay hidden";
+  document.body.appendChild(page);
+  return page;
+}
+
+function closeGameDetail() {
+  const page = el("pixh-game-detail-page");
+  if (page) page.classList.add("hidden");
+  window.__pixhActiveDetailGame = null;
+}
+
+function openGameDetail(game) {
+  if (!game) return;
+  window.__pixhActiveDetailGame = game;
+  const page = ensureGameDetailShell();
+  const isLive = game.status === "live" && !!game.path;
+  const plays = Number(playStats?.games?.[game.id] || 0);
+  const pb = Number(localStorage.getItem(`pixh_pb_${game.id}`) || 0);
+  const rank = Number(localStorage.getItem(`pixh_rank_${game.id}`) || 0);
+  const bannerUrl = resolveMediaUrl(game.banner);
+  const controls = getDefaultControlsForGame(game);
+  const reviews = loadLocalReviews(game.id);
+  const moments = loadLocalMoments(game.id);
+  const avgRating = reviews.length
+    ? (reviews.reduce((s, r) => s + Number(r.stars || 5), 0) / reviews.length).toFixed(1)
+    : "4.9";
+  const nextGoal = pb > 0 ? Math.ceil((pb + 250) / 100) * 100 : 1000;
+  const goalPct = pb > 0 ? Math.min(94, Math.max(18, Math.round((pb / nextGoal) * 100))) : 12;
+
+  page.innerHTML = `
+    <div class="pixh-gd-aura" aria-hidden="true">
+      <div class="pixh-gd-orb o1"></div>
+      <div class="pixh-gd-orb o2"></div>
+      <div class="pixh-gd-orb o3"></div>
+    </div>
+
+    <div class="pixh-gd-nav" id="pixh-gd-nav">
+      <button type="button" class="pixh-gd-nav-btn" id="pixh-gd-back" aria-label="Back">←</button>
+      <span class="pixh-gd-nav-title">${esc(game.title)}</span>
+      <button type="button" class="pixh-gd-nav-btn" id="pixh-gd-share" aria-label="Share">↗</button>
+    </div>
+
+    <div class="pixh-gd-scroll" id="pixh-gd-scroll">
+      <div class="pixh-gd-left-pane">
+        <div class="pixh-gd-hero">
+          ${bannerUrl
+            ? `<img src="${esc(bannerUrl)}" alt="${esc(game.title)}" />`
+            : `<div class="pixh-gd-hero-fallback">${esc(game.emoji || "🎮")}</div>`}
+        </div>
+
+        <div class="pixh-gd-power">
+          <h1 class="pixh-gd-title">${esc(game.title)}</h1>
+          <div class="pixh-gd-trust">
+            <span class="star">★ ${avgRating}</span>
+            <span>•</span>
+            <span>${plays > 0 ? plays.toLocaleString() + " Plays" : "PIXH Original"}</span>
+            ${(game.tags || []).slice(0, 2).map((t) => `<span>•</span><span>${esc(t)}</span>`).join("")}
+          </div>
+
+          <div class="pixh-gd-cta-row">
+            <button type="button" class="pixh-gd-play-btn" id="pixh-gd-play" ${isLive ? "" : "disabled"}>
+              ${isLive ? "▶ PLAY NOW" : "⏳ COMING SOON"}
+            </button>
+            ${isLive ? `
+              <button type="button" class="pixh-gd-rec-btn${window.__pixhAutoRecordNextRun ? " armed" : ""}" id="pixh-gd-rec-toggle" title="Auto-Record Gameplay">
+                <span class="pixh-gd-rec-dot"></span>
+                <span class="lbl">${window.__pixhAutoRecordNextRun ? "ON" : "REC"}</span>
+              </button>` : ""}
+          </div>
+
+          <div class="pixh-gd-hook">
+            <div class="pixh-gd-hook-top">
+              <span class="rk">🏆 ${rank > 0 ? `#${rank} Global` : "Unranked"} · PB ${pb.toLocaleString()}</span>
+              <span style="color:var(--muted);">Next Goal: ${nextGoal.toLocaleString()}</span>
+            </div>
+            <div class="pixh-gd-hook-bar"><div class="pixh-gd-hook-fill" style="width:${goalPct}%"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="pixh-gd-right-pane">
+        <div class="pixh-gd-tabs">
+          <button type="button" class="pixh-gd-tab active" data-gd-tab="overview">🎮 Overview</button>
+          <button type="button" class="pixh-gd-tab" data-gd-tab="moments">🎬 Moments (${moments.length})</button>
+          <button type="button" class="pixh-gd-tab" data-gd-tab="reviews">⭐ Reviews (${reviews.length})</button>
+        </div>
+
+        <div class="pixh-gd-body">
+          <div class="pixh-gd-panel active" id="pixh-gd-panel-overview">
+            <div class="pixh-gd-card">
+              <h3>How to Play <span style="font-size:10.5px;color:var(--muted);font-weight:700;">Quick Controls</span></h3>
+              <div class="pixh-gd-ctrl-grid">
+                ${controls.map((c) => `<div class="pixh-gd-ctrl"><div class="k">${esc(c.key)}</div><div class="d">${esc(c.desc)}</div></div>`).join("")}
+              </div>
+            </div>
+
+            <div class="pixh-gd-card">
+              <h3>About This Game</h3>
+              <p>${esc(game.desc || game.description || "Play, chase the Global Top 50, complete daily missions, and share your best moments with the PIXH community.")}</p>
+            </div>
+
+            <div class="pixh-gd-room">
+              <div>
+                <div style="font-size:13px;font-weight:900;">👥 Play With Friends · Custom Room</div>
+                <div style="font-size:11.5px;color:var(--muted);margin-top:3px;">Create a private room code and play together—unlocks automatically when multiplayer-compatible games launch.</div>
+              </div>
+              <span class="pixh-gd-room-badge">${game.multiplayer ? "Ready" : "Coming Soon"}</span>
+            </div>
+          </div>
+
+          <div class="pixh-gd-panel" id="pixh-gd-panel-moments">
+            <input type="file" id="pixh-gd-moment-file" accept="image/*,video/*" class="hidden" />
+            <button type="button" class="pixh-gd-post-btn" id="pixh-gd-post-moment">＋ Share Your Best Moment (Photo or Video)</button>
+            <div id="pixh-gd-moments-list"></div>
+          </div>
+
+          <div class="pixh-gd-panel" id="pixh-gd-panel-reviews">
+            <div class="pixh-gd-card">
+              <h3>Rate & Review</h3>
+              <div class="pixh-gd-star-pick" id="pixh-gd-star-pick">
+                ${[1,2,3,4,5].map((n) => `<button type="button" data-star="${n}" class="on">★</button>`).join("")}
+              </div>
+              <div class="pixh-gd-rev-form">
+                <input type="text" id="pixh-gd-rev-input" placeholder="Share a quick review or pro tip..." maxlength="160" />
+                <button type="button" id="pixh-gd-rev-submit">Post</button>
+              </div>
+            </div>
+            <div class="pixh-gd-card" id="pixh-gd-reviews-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pixh-gd-sticky-dock" id="pixh-gd-sticky-dock">
+      <div style="min-width:0;">
+        <div style="font-size:13px;font-weight:900;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${esc(game.title)}</div>
+        <div style="font-size:11px;color:var(--accent);font-weight:800;">🏆 ${rank > 0 ? `#${rank} Global` : "Play Now"} · PB ${pb.toLocaleString()}</div>
+      </div>
+      ${isLive ? `<button type="button" class="pixh-gd-sticky-play" id="pixh-gd-sticky-play">▶ Play</button>` : ""}
+    </div>
+  `;
+
+  page.classList.remove("hidden");
+
+  // Wire Scroll Nav & Thumb-Zone Sticky Play Dock
+  const sc = el("pixh-gd-scroll");
+  const nav = el("pixh-gd-nav");
+  const dock = el("pixh-gd-sticky-dock");
+  sc.addEventListener("scroll", () => {
+    const y = sc.scrollTop;
+    nav.classList.toggle("scrolled", y > 130);
+    dock.classList.toggle("visible", y > 260);
+  }, { passive: true });
+
+  // Back & Share
+  el("pixh-gd-back").onclick = () => { vibrate(10); closeGameDetail(); };
+  el("pixh-gd-share").onclick = async () => {
+    const shareText = `Play ${game.title} on PIXH GAMES STORE! https://pixh-game-hub.pixhstudio.workers.dev/#games`;
+    try {
+      if (Plugins.Share?.share) {
+        await Plugins.Share.share({ title: game.title, text: shareText, url: "https://pixh-game-hub.pixhstudio.workers.dev/#games" });
+      } else if (navigator.share) {
+        await navigator.share({ title: game.title, text: shareText });
+      } else {
+        await navigator.clipboard?.writeText(shareText);
+      }
+    } catch {}
+  };
+
+  // Launch Game
+  const launchNow = () => {
+    if (!isLive) return;
+    vibrate(16);
+    window.__pixhSessionRecordHit = null;
+    closeGameDetail();
+    openGame(game);
+  };
+  el("pixh-gd-play").onclick = launchNow;
+  if (el("pixh-gd-sticky-play")) el("pixh-gd-sticky-play").onclick = launchNow;
+
+  // Auto-Record Pre-Game Toggle (Default OFF for low-end phone performance)
+  const recBtn = el("pixh-gd-rec-toggle");
+  if (recBtn) {
+    recBtn.onclick = () => {
+      vibrate(12);
+      window.__pixhAutoRecordNextRun = !window.__pixhAutoRecordNextRun;
+      recBtn.classList.toggle("armed", window.__pixhAutoRecordNextRun);
+      recBtn.querySelector(".lbl").textContent = window.__pixhAutoRecordNextRun ? "ON" : "REC";
+    };
+  }
+
+  // Tabs
+  page.querySelectorAll(".pixh-gd-tab").forEach((btn) => {
+    btn.onclick = () => {
+      page.querySelectorAll(".pixh-gd-tab").forEach((b) => b.classList.remove("active"));
+      page.querySelectorAll(".pixh-gd-panel").forEach((p) => p.classList.remove("active"));
+      btn.classList.add("active");
+      el(`pixh-gd-panel-${btn.dataset.gdTab}`)?.classList.add("active");
+    };
+  });
+
+  // Render Moments List
+  const renderMomentsList = () => {
+    const list = loadLocalMoments(game.id);
+    const wrap = el("pixh-gd-moments-list");
+    const tabBtn = page.querySelector('[data-gd-tab="moments"]');
+    if (tabBtn) tabBtn.textContent = `🎬 Moments (${list.length})`;
+    if (!list.length) {
+      wrap.innerHTML = `<div class="pixh-gd-card" style="text-align:center;"><p>No moments shared yet for ${esc(game.title)}. Tap above to post your first clip or screenshot!</p></div>`;
+      return;
+    }
+    wrap.innerHTML = list.map((m, idx) => `
+      <div class="pixh-gd-moment-post">
+        <div class="pixh-gd-moment-card">
+          <div class="pixh-gd-moment-media">
+            <span class="pixh-gd-moment-badge">${m.type === "video" ? "🎬 CLIP" : "📸 PHOTO"}</span>
+            ${m.type === "video"
+              ? `<video src="${m.src}" controls playsinline muted></video>`
+              : `<img src="${m.src}" alt="Best Moment" />`}
+          </div>
+          <div class="pixh-gd-moment-meta">
+            <div class="pixh-gd-moment-author">${esc(m.author || "Player")}</div>
+            <div class="pixh-gd-moment-cap">${esc(m.caption || "Best moment on PIXH Games Store")}</div>
+          </div>
+        </div>
+        <div class="pixh-gd-moment-side">
+          <button type="button" class="pixh-gd-side-btn${m.liked ? " liked" : ""}" data-like-idx="${idx}">❤️<span>${Number(m.likes || 0)}</span></button>
+          <button type="button" class="pixh-gd-side-btn" data-share-idx="${idx}">↗<span>Share</span></button>
+        </div>
+      </div>
+    `).join("");
+
+    wrap.querySelectorAll("[data-like-idx]").forEach((b) => {
+      b.onclick = () => {
+        const i = Number(b.dataset.likeIdx);
+        const cur = loadLocalMoments(game.id);
+        if (!cur[i]) return;
+        cur[i].liked = !cur[i].liked;
+        cur[i].likes = Math.max(0, Number(cur[i].likes || 0) + (cur[i].liked ? 1 : -1));
+        saveLocalMoments(game.id, cur);
+        renderMomentsList();
+      };
+    });
+    wrap.querySelectorAll("[data-share-idx]").forEach((b) => {
+      b.onclick = async () => {
+        const txt = `Check out this Best Moment from ${game.title} on PIXH GAMES STORE! https://pixh-game-hub.pixhstudio.workers.dev/#games`;
+        try {
+          if (Plugins.Share?.share) await Plugins.Share.share({ title: game.title, text: txt });
+          else if (navigator.share) await navigator.share({ title: game.title, text: txt });
+        } catch {}
+      };
+    });
+  };
+  renderMomentsList();
+
+  // Upload Photo/Video Moment (Stage 1 local preview; Stage 3 syncs to R2/Cloudinary)
+  const fileInp = el("pixh-gd-moment-file");
+  el("pixh-gd-post-moment").onclick = () => fileInp.click();
+  fileInp.onchange = () => {
+    const f = fileInp.files?.[0];
+    if (!f) return;
+    const isVid = f.type.startsWith("video/");
+    const reader = new FileReader();
+    reader.onload = () => {
+      const playerName = localStorage.getItem("pixh_player_name") || "PIXH Player";
+      const cur = loadLocalMoments(game.id);
+      cur.unshift({
+        type: isVid ? "video" : "photo",
+        src: isVid ? URL.createObjectURL(f) : String(reader.result || ""),
+        author: `@${playerName}`,
+        caption: `Shared from ${game.title}`,
+        likes: 1,
+        liked: true,
+        at: Date.now()
+      });
+      saveLocalMoments(game.id, cur);
+      renderMomentsList();
+    };
+    if (isVid) {
+      const playerName = localStorage.getItem("pixh_player_name") || "PIXH Player";
+      const cur = loadLocalMoments(game.id);
+      cur.unshift({
+        type: "video",
+        src: URL.createObjectURL(f),
+        author: `@${playerName}`,
+        caption: `Gameplay clip from ${game.title}`,
+        likes: 1,
+        liked: true,
+        at: Date.now()
+      });
+      saveLocalMoments(game.id, cur);
+      renderMomentsList();
+    } else {
+      reader.readAsDataURL(f);
+    }
+    fileInp.value = "";
+  };
+
+  // Ratings & Reviews
+  let pickedStars = 5;
+  const starBtns = page.querySelectorAll("#pixh-gd-star-pick button");
+  starBtns.forEach((b) => {
+    b.onclick = () => {
+      pickedStars = Number(b.dataset.star || 5);
+      starBtns.forEach((s) => s.classList.toggle("on", Number(s.dataset.star) <= pickedStars));
+    };
+  });
+
+  const renderReviewsList = () => {
+    const list = loadLocalReviews(game.id);
+    const wrap = el("pixh-gd-reviews-list");
+    const tabBtn = page.querySelector('[data-gd-tab="reviews"]');
+    if (tabBtn) tabBtn.textContent = `⭐ Reviews (${list.length})`;
+    if (!list.length) {
+      wrap.innerHTML = `<p style="text-align:center;">Be the first player to review ${esc(game.title)}!</p>`;
+      return;
+    }
+    wrap.innerHTML = list.map((r) => `
+      <div class="pixh-gd-rev-item">
+        <div class="pixh-gd-rev-top">
+          <span>${esc(r.author || "Player")}</span>
+          <span style="color:#f59e0b;">${"★".repeat(Math.max(1, Math.min(5, Number(r.stars || 5))))}</span>
+        </div>
+        <p>${esc(r.text || "")}</p>
+      </div>
+    `).join("");
+  };
+  renderReviewsList();
+
+  el("pixh-gd-rev-submit").onclick = () => {
+    const inp = el("pixh-gd-rev-input");
+    const txt = (inp.value || "").trim();
+    if (!txt) return;
+    const playerName = localStorage.getItem("pixh_player_name") || "PIXH Player";
+    const cur = loadLocalReviews(game.id);
+    cur.unshift({ author: `@${playerName}`, stars: pickedStars, text: txt, at: Date.now() });
+    saveLocalReviews(game.id, cur);
+    inp.value = "";
+    renderReviewsList();
+  };
+}
+
+// === FLOATING POST-QUIT RECORD/CLIP POPUP + 5–10 MIN HYPE REMINDER ===
+function closePostQuitPopup() {
+  const p = el("pixh-quit-popup");
+  if (p) p.classList.add("hidden");
+}
+
+async function schedulePixhHypeReminder(recordInfo) {
+  const delayMin = 5 + Math.floor(Math.random() * 6); // 5 to 10 minutes
+  const lines = [
+    `Still glowing from that ${recordInfo.score.toLocaleString()} run? 👑 Not everyone crushes ${recordInfo.title} like you just did—flex your moment in 1 tap!`,
+    `Okay legend, we saved your highlight 🔥 Your new record in ${recordInfo.title} is ready to drop on your status!`,
+    `Most players dream of that score ✨ Your PIXH highlight from ${recordInfo.title} is waiting whenever you want the spotlight.`
+  ];
+  const body = lines[Math.floor(Math.random() * lines.length)];
+  try {
+    const LN = window.Capacitor?.Plugins?.LocalNotifications;
+    if (LN) {
+      const perm = await LN.requestPermissions();
+      if (perm?.display === "granted") {
+        await LN.schedule({
+          notifications: [{
+            id: Math.floor(Date.now() % 100000),
+            title: "Your PIXH Record is Waiting 👑",
+            body,
+            schedule: { at: new Date(Date.now() + delayMin * 60 * 1000) }
+          }]
+        });
+      }
+    }
+  } catch {}
+  localStorage.setItem("pixh_pending_hype_record", JSON.stringify({ ...recordInfo, remindAt: Date.now() + delayMin * 60 * 1000 }));
+}
+
+function checkAndShowPostQuitPopup() {
+  const rec = window.__pixhSessionRecordHit;
+  if (!rec) return;
+  window.__pixhSessionRecordHit = null;
+
+  let pop = el("pixh-quit-popup");
+  if (!pop) {
+    pop = document.createElement("div");
+    pop.id = "pixh-quit-popup";
+    pop.className = "pixh-qp-backdrop hidden";
+    document.body.appendChild(pop);
+  }
+  pop.innerHTML = `
+    <div class="pixh-qp-card">
+      <div class="pixh-qp-head">
+        <span class="pixh-qp-pill">👑 NEW RECORD · ${Number(rec.score || 0).toLocaleString()}</span>
+        <button type="button" class="pixh-qp-close" id="pixh-qp-close">×</button>
+      </div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Absolute legend run!</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;">You just set a new mark in ${esc(rec.title || "PIXH Games")}. Save your rank card or flex it before the hype fades.</div>
+      <div class="pixh-qp-grid">
+        <button type="button" class="pixh-qp-btn primary" id="pixh-qp-share">↗ Share Card</button>
+        <button type="button" class="pixh-qp-btn" id="pixh-qp-detail">🎬 Open Page</button>
+      </div>
+      <button type="button" class="pixh-qp-later" id="pixh-qp-later">⏰ Do It Later (Remind me in 5–10 min)</button>
+    </div>
+  `;
+  pop.classList.remove("hidden");
+  el("pixh-qp-close").onclick = closePostQuitPopup;
+  el("pixh-qp-share").onclick = () => {
+    closePostQuitPopup();
+    if (typeof openRankShareModal === "function") openRankShareModal(rec.gameId);
+  };
+  el("pixh-qp-detail").onclick = () => {
+    closePostQuitPopup();
+    const g = (storeData?.games || []).find((x) => x.id === rec.gameId);
+    if (g) openGameDetail(g);
+  };
+  el("pixh-qp-later").onclick = () => {
+    closePostQuitPopup();
+    schedulePixhHypeReminder(rec);
+  };
+}
