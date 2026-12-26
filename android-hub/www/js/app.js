@@ -3068,6 +3068,11 @@ function pixhDrawWordmarkOnCanvas(ctx, x, y, scale, accentColor, mainColor) {
 
 const pixhRecState = {
   active: false,
+  mode: null,
+  bridgeReady: false,
+  pendingAutoStart: false,
+  pendingClip: null,
+  startTimeout: null,
   game: null,
   recorder: null,
   chunks: [],
@@ -3081,7 +3086,119 @@ const pixhRecState = {
   stopPromiseResolve: null
 };
 
+function pixhFinalizeClipBlob(game, blob) {
+  if (!blob || blob.size === 0) {
+    if (pixhRecState.stopPromiseResolve) {
+      const fn = pixhRecState.stopPromiseResolve;
+      pixhRecState.stopPromiseResolve = null;
+      fn(null);
+    }
+    return;
+  }
+  if (pixhRecState.lastClipUrl) {
+    try { URL.revokeObjectURL(pixhRecState.lastClipUrl); } catch {}
+  }
+  const url = URL.createObjectURL(blob);
+  pixhRecState.lastClipUrl = url;
+  const clipInfo = {
+    gameId: game?.id || "pixh",
+    title: game?.title || "PIXH Game",
+    blob,
+    url,
+    sizeMb: (blob.size / (1024 * 1024)).toFixed(2),
+    createdAt: Date.now()
+  };
+  if (pixhRecState.stopPromiseResolve) {
+    const fn = pixhRecState.stopPromiseResolve;
+    pixhRecState.stopPromiseResolve = null;
+    pixhRecState.pendingClip = null;
+    fn(clipInfo);
+  } else {
+    pixhRecState.pendingClip = clipInfo;
+    showToast?.("Highlight saved! Exit game to preview & share.");
+  }
+}
+
+function pixhBindRecBridgeListener() {
+  if (window.__pixhRecBridgeListenerBound) return;
+  window.__pixhRecBridgeListenerBound = true;
+  window.addEventListener("message", (event) => {
+    const d = event && event.data;
+    if (!d || typeof d !== "object" || typeof d.type !== "string" || !d.type.startsWith("PIXH_REC_")) return;
+
+    if (d.type === "PIXH_REC_BRIDGE_READY") {
+      pixhRecState.bridgeReady = true;
+      if (pixhRecState.pendingAutoStart && pixhRecState.game && window.__pixhActiveGameId === pixhRecState.game.id && !pixhRecState.active) {
+        pixhRecState.pendingAutoStart = false;
+        const g = pixhRecState.game;
+        setTimeout(() => {
+          if (window.__pixhActiveGameId === g.id && !pixhRecState.active) pixhRecStart(g);
+        }, 400);
+      }
+      return;
+    }
+
+    if (d.type === "PIXH_REC_STARTED") {
+      if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
+      pixhRecState.mode = "bridge";
+      pixhRecState.active = true;
+      pixhRecState.startMs = Date.now();
+      updatePixhRecHudUI();
+      return;
+    }
+
+    if (d.type === "PIXH_REC_RESULT") {
+      if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
+      pixhRecState.active = false;
+      pixhRecState.mode = null;
+      updatePixhRecHudUI();
+      try {
+        const blob = new Blob([d.buffer], { type: d.mimeType || "video/webm" });
+        pixhFinalizeClipBlob(pixhRecState.game || { id: d.gameId, title: d.title }, blob);
+      } catch {
+        if (pixhRecState.stopPromiseResolve) {
+          const fn = pixhRecState.stopPromiseResolve;
+          pixhRecState.stopPromiseResolve = null;
+          fn(null);
+        }
+      }
+      return;
+    }
+
+    if (d.type === "PIXH_REC_STOPPED_EMPTY") {
+      if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
+      pixhRecState.active = false;
+      pixhRecState.mode = null;
+      updatePixhRecHudUI();
+      if (pixhRecState.stopPromiseResolve) {
+        const fn = pixhRecState.stopPromiseResolve;
+        pixhRecState.stopPromiseResolve = null;
+        const clip = pixhRecState.pendingClip;
+        pixhRecState.pendingClip = null;
+        fn(clip || null);
+      }
+      return;
+    }
+
+    if (d.type === "PIXH_REC_ERROR") {
+      if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
+      pixhRecState.active = false;
+      pixhRecState.mode = null;
+      updatePixhRecHudUI();
+      showToast?.(d.reason || "Could not start recording for this game.");
+      if (pixhRecState.stopPromiseResolve) {
+        const fn = pixhRecState.stopPromiseResolve;
+        pixhRecState.stopPromiseResolve = null;
+        const clip = pixhRecState.pendingClip;
+        pixhRecState.pendingClip = null;
+        fn(clip || null);
+      }
+    }
+  });
+}
+
 function ensurePixhPlayerRecHud() {
+  pixhBindRecBridgeListener();
   const player = el("player");
   if (!player) return null;
   let hud = el("pixh-player-rec-hud");
@@ -3116,7 +3233,7 @@ function findGameSourceCanvas() {
     const frame = el("game-frame");
     const doc = frame?.contentDocument;
     if (!doc) return null;
-    const canvases = Array.from(doc.querySelectorAll("canvas"));
+    const canvases = Array.from(doc.querySelectorAll("canvas")).filter((c) => c.dataset.pixhComp !== "1");
     if (!canvases.length) return null;
     canvases.sort((a, b) => (b.width * b.height) - (a.width * a.height));
     return canvases[0];
@@ -3125,23 +3242,17 @@ function findGameSourceCanvas() {
   }
 }
 
-async function pixhRecStart(game) {
-  if (pixhRecState.active || !game) return;
+async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVideo) {
   if (typeof MediaRecorder === "undefined") {
     showToast?.("Screen recording is not supported on this device browser.");
     return;
   }
 
-  let sourceCanvas = findGameSourceCanvas();
-  let displayVideo = null;
-  let displayStream = null;
-
-  if (!sourceCanvas && navigator.mediaDevices?.getDisplayMedia) {
+  // WebGL-safe capture: pipe sourceCanvas.captureStream(30) into a muted offscreen <video>
+  // so 3D Three.js / WebGL canvases never draw black frames
+  if (sourceCanvas && !displayVideo && typeof sourceCanvas.captureStream === "function") {
     try {
-      displayStream = await navigator.mediaDevices.getDisplayMedia({
-        video: { frameRate: 30 },
-        audio: false
-      });
+      displayStream = sourceCanvas.captureStream(30);
       displayVideo = document.createElement("video");
       displayVideo.srcObject = displayStream;
       displayVideo.muted = true;
@@ -3153,19 +3264,16 @@ async function pixhRecStart(game) {
     }
   }
 
-  if (!sourceCanvas && !displayVideo) {
-    showToast?.("Tap REC again once the game finishes loading, or allow screen capture.");
-    return;
-  }
-
   const isPortrait = window.innerHeight > window.innerWidth;
   const W = isPortrait ? 540 : 960;
   const H = isPortrait ? 960 : 540;
   const compCanvas = document.createElement("canvas");
+  compCanvas.dataset.pixhComp = "1";
   compCanvas.width = W;
   compCanvas.height = H;
   const compCtx = compCanvas.getContext("2d");
 
+  pixhRecState.mode = "direct";
   pixhRecState.compCanvas = compCanvas;
   pixhRecState.compCtx = compCtx;
   pixhRecState.displayStream = displayStream;
@@ -3202,7 +3310,9 @@ async function pixhRecStart(game) {
     compCtx.closePath();
     compCtx.clip();
 
-    const srcEl = findGameSourceCanvas() || displayVideo;
+    const srcEl = (displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0)
+      ? displayVideo
+      : findGameSourceCanvas();
     if (srcEl) {
       const sw0 = srcEl.videoWidth || srcEl.width || vw;
       const sh0 = srcEl.videoHeight || srcEl.height || vh;
@@ -3256,7 +3366,8 @@ async function pixhRecStart(game) {
     compCtx.strokeStyle = "#ff3b5c";
     compCtx.lineWidth = 1.4;
     compCtx.beginPath();
-    compCtx.roundRect(bx, by, tw, 24, 99);
+    if (typeof compCtx.roundRect === "function") compCtx.roundRect(bx, by, tw, 24, 99);
+    else compCtx.rect(bx, by, tw, 24);
     compCtx.fill();
     compCtx.stroke();
     compCtx.fillStyle = "#ff3b5c";
@@ -3275,47 +3386,139 @@ async function pixhRecStart(game) {
     compCtx.font = "700 11px Inter, system-ui, sans-serif";
     compCtx.fillText(promo, vx + vw - compCtx.measureText(promo).width - 6, footY);
 
-    updatePixhRecHudUI();
     pixhRecState.rafId = requestAnimationFrame(drawFrame);
   };
 
   drawFrame();
 
-  const stream = compCanvas.captureStream(30);
-  const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
-  const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2400000 }) : new MediaRecorder(stream);
-  mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) pixhRecState.chunks.push(e.data); };
-  mr.onstop = () => {
-    const blob = new Blob(pixhRecState.chunks, { type: mime || "video/webm" });
-    if (pixhRecState.lastClipUrl) URL.revokeObjectURL(pixhRecState.lastClipUrl);
-    const url = URL.createObjectURL(blob);
-    pixhRecState.lastClipUrl = url;
-    const clipInfo = {
-      gameId: game.id,
-      title: game.title,
-      blob,
-      url,
-      sizeMb: (blob.size / (1024 * 1024)).toFixed(2),
-      createdAt: Date.now()
+  try {
+    const stream = compCanvas.captureStream(30);
+    const mime = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2200000 }) : new MediaRecorder(stream);
+    mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) pixhRecState.chunks.push(e.data); };
+    mr.onstop = () => {
+      const blob = new Blob(pixhRecState.chunks, { type: mime || "video/webm" });
+      pixhFinalizeClipBlob(game, blob);
     };
-    if (pixhRecState.stopPromiseResolve) {
-      const fn = pixhRecState.stopPromiseResolve;
-      pixhRecState.stopPromiseResolve = null;
-      fn(clipInfo);
-    }
-  };
-  pixhRecState.recorder = mr;
-  mr.start(250);
+    pixhRecState.recorder = mr;
+    mr.start(250);
+  } catch {
+    pixhRecState.active = false;
+    pixhRecState.mode = null;
+    if (pixhRecState.rafId) cancelAnimationFrame(pixhRecState.rafId);
+    pixhRecState.rafId = null;
+    updatePixhRecHudUI();
+    showToast?.("Could not start video encoder on this device.");
+  }
+}
+
+async function pixhRecStart(game) {
+  if (pixhRecState.active || !game) return;
+  pixhBindRecBridgeListener();
+  pixhRecState.pendingClip = null;
+
+  // 1) Same-origin fast path (web store on same domain)
+  const sourceCanvas = findGameSourceCanvas();
+  if (sourceCanvas) {
+    await pixhRecStartDirect(game, sourceCanvas, null, null);
+    return;
+  }
+
+  // 2) Cross-origin Android APK bridge path (postMessage to pixh-rec-bridge.js inside game iframe)
+  const frame = el("game-frame");
+  if (frame?.contentWindow) {
+    if (pixhRecState.startTimeout) clearTimeout(pixhRecState.startTimeout);
+    try {
+      frame.contentWindow.postMessage({
+        type: "PIXH_REC_START",
+        game: {
+          id: game.id,
+          title: game.title,
+          category: game.category || "",
+          tags: Array.isArray(game.tags) ? game.tags : [],
+          theme: game.theme || ""
+        },
+        borderStyle: pixhGetBorderStylePref(),
+        playerName: localStorage.getItem("pixh_player_name") || "PIXH_Player"
+      }, "*");
+    } catch {}
+
+    pixhRecState.startTimeout = setTimeout(async () => {
+      pixhRecState.startTimeout = null;
+      if (pixhRecState.active) return;
+      // 3) Desktop browser fallback if game hasn't added pixh-rec-bridge.js yet
+      if (navigator.mediaDevices?.getDisplayMedia) {
+        try {
+          const displayStream = await navigator.mediaDevices.getDisplayMedia({ video: { frameRate: 30 }, audio: false });
+          const displayVideo = document.createElement("video");
+          displayVideo.srcObject = displayStream;
+          displayVideo.muted = true;
+          displayVideo.playsInline = true;
+          await displayVideo.play();
+          await pixhRecStartDirect(game, null, displayStream, displayVideo);
+          return;
+        } catch {}
+      }
+      showToast?.("Add pixh-rec-bridge.js to this game to enable in-app recording.");
+    }, 2600);
+    return;
+  }
+
+  showToast?.("Wait for the game to load, then tap REC again.");
 }
 
 function pixhRecStopInternal(returnPromise) {
-  if (!pixhRecState.active) return returnPromise ? Promise.resolve(null) : null;
+  if (pixhRecState.startTimeout) {
+    clearTimeout(pixhRecState.startTimeout);
+    pixhRecState.startTimeout = null;
+  }
+  if (!pixhRecState.active) {
+    if (returnPromise) {
+      const clip = pixhRecState.pendingClip;
+      pixhRecState.pendingClip = null;
+      return Promise.resolve(clip || null);
+    }
+    return null;
+  }
+
+  // Bridge mode stop (iframe finalizes and transfers ArrayBuffer via PIXH_REC_RESULT)
+  if (pixhRecState.mode === "bridge") {
+    const frame = el("game-frame");
+    const sendStop = () => {
+      try { frame?.contentWindow?.postMessage({ type: "PIXH_REC_STOP" }, "*"); } catch {}
+    };
+    if (returnPromise) {
+      return new Promise((resolve) => {
+        pixhRecState.stopPromiseResolve = resolve;
+        sendStop();
+        setTimeout(() => {
+          if (pixhRecState.stopPromiseResolve) {
+            const fn = pixhRecState.stopPromiseResolve;
+            pixhRecState.stopPromiseResolve = null;
+            pixhRecState.active = false;
+            pixhRecState.mode = null;
+            updatePixhRecHudUI();
+            fn(null);
+          }
+        }, 3500);
+      });
+    }
+    sendStop();
+    return null;
+  }
+
+  // Direct mode stop
   pixhRecState.active = false;
+  pixhRecState.mode = null;
   if (pixhRecState.rafId) cancelAnimationFrame(pixhRecState.rafId);
   pixhRecState.rafId = null;
   if (pixhRecState.displayStream) {
     try { pixhRecState.displayStream.getTracks().forEach((t) => t.stop()); } catch {}
     pixhRecState.displayStream = null;
+  }
+  if (pixhRecState.displayVideo) {
+    try { pixhRecState.displayVideo.pause(); pixhRecState.displayVideo.srcObject = null; } catch {}
+    pixhRecState.displayVideo = null;
   }
   updatePixhRecHudUI();
   const mr = pixhRecState.recorder;
@@ -3330,7 +3533,7 @@ function pixhRecStopInternal(returnPromise) {
           pixhRecState.stopPromiseResolve = null;
           fn(null);
         }
-      }, 2200);
+      }, 2500);
     });
   }
   mr.stop();
@@ -3338,22 +3541,45 @@ function pixhRecStopInternal(returnPromise) {
 }
 
 function pixhRecOnGameOpen(game) {
+  pixhBindRecBridgeListener();
+  if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
   pixhRecState.game = game;
+  pixhRecState.active = false;
+  pixhRecState.mode = null;
+  pixhRecState.bridgeReady = false;
+  pixhRecState.pendingClip = null;
+  pixhRecState.pendingAutoStart = Boolean(window.__pixhAutoRecordNextRun);
+  window.__pixhAutoRecordNextRun = false;
   ensurePixhPlayerRecHud();
   updatePixhRecHudUI();
-  if (window.__pixhAutoRecordNextRun) {
-    window.__pixhAutoRecordNextRun = false;
-    setTimeout(() => {
-      if (window.__pixhActiveGameId === game.id && !pixhRecState.active) {
-        pixhRecStart(game);
+
+  const frame = el("game-frame");
+  if (frame) {
+    frame.onload = () => {
+      if (window.__pixhActiveGameId !== game.id) return;
+      try { frame.contentWindow?.postMessage({ type: "PIXH_REC_PING" }, "*"); } catch {}
+      if (pixhRecState.pendingAutoStart) {
+        setTimeout(() => {
+          if (pixhRecState.pendingAutoStart && window.__pixhActiveGameId === game.id && !pixhRecState.active) {
+            pixhRecState.pendingAutoStart = false;
+            pixhRecStart(game);
+          }
+        }, 700);
       }
-    }, 1800);
+    };
   }
 }
 
 async function pixhRecOnGameClose() {
-  if (!pixhRecState.active) return null;
-  return await pixhRecStopInternal(true);
+  pixhRecState.pendingAutoStart = false;
+  if (pixhRecState.startTimeout) { clearTimeout(pixhRecState.startTimeout); pixhRecState.startTimeout = null; }
+  if (pixhRecState.active) return await pixhRecStopInternal(true);
+  if (pixhRecState.pendingClip) {
+    const clip = pixhRecState.pendingClip;
+    pixhRecState.pendingClip = null;
+    return clip;
+  }
+  return null;
 }
 
 async function pixhBlobToBase64(blob) {
