@@ -2406,10 +2406,22 @@ function ensureGameDetailShell() {
   return page;
 }
 
-function closeGameDetail() {
+function closeGameDetail(instant) {
   const page = el("pixh-game-detail-page");
-  if (page) page.classList.add("hidden");
   window.__pixhActiveDetailGame = null;
+  if (!page || page.classList.contains("hidden")) return;
+  if (instant) {
+    page.classList.remove("is-open", "is-closing");
+    page.classList.add("hidden");
+    return;
+  }
+  page.classList.remove("is-open");
+  page.classList.add("is-closing");
+  clearTimeout(window.__pixhGdCloseTimer);
+  window.__pixhGdCloseTimer = setTimeout(() => {
+    page.classList.remove("is-closing");
+    page.classList.add("hidden");
+  }, 210);
 }
 
 function openGameDetail(game) {
@@ -2428,7 +2440,11 @@ function openGameDetail(game) {
     ? (reviews.reduce((s, r) => s + Number(r.stars || 5), 0) / reviews.length).toFixed(1)
     : "4.9";
   const nextGoal = pb > 0 ? Math.ceil((pb + 250) / 100) * 100 : 1000;
+  const ptsLeft = Math.max(0, nextGoal - pb);
   const goalPct = pb > 0 ? Math.min(94, Math.max(18, Math.round((pb / nextGoal) * 100))) : 12;
+  const goalHint = pb > 0
+    ? `${ptsLeft.toLocaleString()} pts to ${nextGoal.toLocaleString()}`
+    : `First milestone: ${nextGoal.toLocaleString()}`;
 
   page.innerHTML = `
     <div class="pixh-gd-aura" aria-hidden="true">
@@ -2440,7 +2456,6 @@ function openGameDetail(game) {
     <header class="pixh-gd-nav" id="pixh-gd-nav">
       <div class="pixh-mini-clock pixh-gd-clock" aria-hidden="true">${window.__pixhClockMarkup || ""}</div>
       <div class="pixh-gd-nav-left">
-        <button type="button" class="icon-btn glass-chip pixh-gd-back-btn" id="pixh-gd-back" aria-label="Back">${BACK_ICON_SVG}</button>
         <div class="pixh-header-brand pixh-gd-brand">
           <svg class="pixh-header-wordmark" viewBox="0 0 268 72" fill="currentColor" aria-label="PIXH">
             <path d="M 0 0 H 40 A 22 22 0 0 1 40 44 H 12 V 72 H 0 V 32 H 40 A 10 10 0 0 0 40 12 H 0 Z"/>
@@ -2467,10 +2482,13 @@ function openGameDetail(game) {
 
     <div class="pixh-gd-scroll" id="pixh-gd-scroll">
       <div class="pixh-gd-left-pane">
-        <div class="pixh-gd-hero">
-          ${bannerUrl
-            ? `<img src="${esc(bannerUrl)}" alt="${esc(game.title)}" />`
-            : `<div class="pixh-gd-hero-fallback">${esc(game.emoji || "🎮")}</div>`}
+        <div class="pixh-gd-hero-wrap">
+          <button type="button" class="pixh-gd-hero-back" id="pixh-gd-back" aria-label="Back to Store">${BACK_ICON_SVG}</button>
+          <div class="pixh-gd-hero">
+            ${bannerUrl
+              ? `<img src="${esc(bannerUrl)}" alt="${esc(game.title)}" />`
+              : `<div class="pixh-gd-hero-fallback">${esc(game.emoji || "🎮")}</div>`}
+          </div>
         </div>
 
         <div class="pixh-gd-power">
@@ -2505,7 +2523,7 @@ function openGameDetail(game) {
           <div class="pixh-gd-hook">
             <div class="pixh-gd-hook-top">
               <span class="rk">🏆 ${rank > 0 ? `#${rank} Global` : "Unranked"} · PB ${pb.toLocaleString()}</span>
-              <span style="color:var(--muted);">Next Goal: ${nextGoal.toLocaleString()}</span>
+              <span class="pixh-gd-goal-hint">${goalHint}</span>
             </div>
             <div class="pixh-gd-hook-bar"><div class="pixh-gd-hook-fill" style="width:${goalPct}%"></div></div>
           </div>
@@ -2574,7 +2592,9 @@ function openGameDetail(game) {
     </div>
   `;
 
-  page.classList.remove("hidden");
+  clearTimeout(window.__pixhGdCloseTimer);
+  page.classList.remove("hidden", "is-closing", "is-open");
+  requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add("is-open")));
 
   // Wire Scroll Nav & Thumb-Zone Sticky Play Dock
   const sc = el("pixh-gd-scroll");
@@ -2600,7 +2620,7 @@ function openGameDetail(game) {
     if (!isLive) return;
     vibrate(16);
     window.__pixhSessionRecordHit = null;
-    closeGameDetail();
+    closeGameDetail(true);
     openGame(game);
   };
   el("pixh-gd-play").onclick = launchNow;
@@ -2783,7 +2803,16 @@ function openGameDetail(game) {
 // === FLOATING POST-QUIT RECORD/CLIP POPUP + 5–10 MIN HYPE REMINDER ===
 function closePostQuitPopup() {
   const p = el("pixh-quit-popup");
-  if (p) p.classList.add("hidden");
+  if (!p || p.classList.contains("hidden")) return;
+  p.classList.remove("is-open");
+  p.classList.add("is-closing");
+  clearTimeout(window.__pixhQpCloseTimer);
+  window.__pixhQpCloseTimer = setTimeout(() => {
+    const vid = p.querySelector("video");
+    if (vid) { try { vid.pause(); } catch {} }
+    p.classList.remove("is-closing");
+    p.classList.add("hidden");
+  }, 220);
 }
 
 async function schedulePixhHypeReminder(recordInfo) {
@@ -2831,75 +2860,149 @@ function checkAndShowPostQuitPopup(clipInfo) {
     document.body.appendChild(pop);
   }
 
-  const badgeText = rec && clipInfo
-    ? `👑 NEW RECORD (${score.toLocaleString()}) · 🎬 CLIP READY`
-    : clipInfo
-      ? `🎬 PIXH CLIP READY · ${clipInfo.sizeMb} MB`
-      : `👑 NEW RECORD · ${score.toLocaleString()}`;
+  const isRecord = !!rec;
+  const hasClip = !!(clipInfo && clipInfo.url);
+  const badgeText = isRecord
+    ? `🏆 NEW PERSONAL BEST`
+    : `✨ HIGHLIGHT CAPTURED`;
+  const headline = isRecord && hasClip
+    ? "New Record — Caught on Tape."
+    : hasClip
+      ? "Clean Run. Highlight Ready."
+      : "New Personal Best!";
+  const statLine = [
+    score > 0 ? `PB ${score.toLocaleString()}` : "",
+    rank > 0 ? `#${rank} Global` : "",
+    title
+  ].filter(Boolean).join(" · ");
 
-  const headline = clipInfo ? "Your PIXH Highlight Is Ready!" : "Absolute legend run!";
-  const subtitle = clipInfo
-    ? `Recorded in ${esc(title)} with your PIXH gaming border. Save it to your phone, post to Best Moments, or share in 1 tap.`
-    : `You just set a new mark in ${esc(title)}. Save your rank card or flex it before the hype fades.`;
-
-  const mediaBlock = clipInfo && clipInfo.url
-    ? `<div class="pixh-qp-video-wrap"><video src="${clipInfo.url}" controls playsinline autoplay loop muted></video></div>`
-    : "";
+  const mediaBlock = hasClip ? `
+    <div class="pixh-qp-stage" id="pixh-qp-stage">
+      <video id="pixh-qp-video" src="${clipInfo.url}" playsinline autoplay loop muted></video>
+      <div class="pixh-qp-stage-top">
+        <span class="pixh-qp-float-badge">${badgeText}</span>
+        ${clipInfo.sizeMb ? `<span class="pixh-qp-float-meta">${clipInfo.sizeMb} MB</span>` : ""}
+      </div>
+      <button type="button" class="pixh-qp-mute-btn" id="pixh-qp-mute" aria-label="Toggle sound">🔇</button>
+    </div>` : `
+    <div class="pixh-qp-trophy-banner">
+      <span class="pixh-qp-float-badge">${badgeText}</span>
+      <div class="pixh-qp-trophy-score">${score.toLocaleString()}</div>
+      <div class="pixh-qp-trophy-sub">${esc(title)}${rank > 0 ? ` · #${rank} Global` : ""}</div>
+    </div>`;
 
   pop.innerHTML = `
-    <div class="pixh-qp-card">
-      <div class="pixh-qp-head">
-        <span class="pixh-qp-pill">${badgeText}</span>
-        <button type="button" class="pixh-qp-close" id="pixh-qp-close">×</button>
+    <div class="pixh-qp-sheet" role="dialog" aria-modal="true" aria-label="${esc(headline)}">
+      <div class="pixh-qp-grab" aria-hidden="true"></div>
+      <div class="pixh-qp-toprow">
+        <div class="pixh-qp-copy">
+          <div class="pixh-qp-title">${headline}</div>
+          <div class="pixh-qp-sub">${esc(statLine)}</div>
+        </div>
+        <button type="button" class="pixh-qp-close" id="pixh-qp-close" aria-label="Dismiss">×</button>
       </div>
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">${headline}</div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.45;">${subtitle}</div>
       ${mediaBlock}
-      <div class="pixh-qp-grid">
-        ${clipInfo
-          ? `<button type="button" class="pixh-qp-btn primary" id="pixh-qp-save-clip">⬇ Save to Phone</button>
-             <button type="button" class="pixh-qp-btn" id="pixh-qp-post-clip">🎬 Best Moments</button>
-             <button type="button" class="pixh-qp-btn" id="pixh-qp-share-clip">↗ WhatsApp / Reels</button>
-             <button type="button" class="pixh-qp-btn" id="pixh-qp-share">🏆 Rank Card</button>`
-          : `<button type="button" class="pixh-qp-btn primary" id="pixh-qp-share">↗ Share Card</button>
-             <button type="button" class="pixh-qp-btn" id="pixh-qp-detail">🎬 Open Page</button>`}
+      <div class="pixh-qp-actions">
+        ${hasClip
+          ? `<button type="button" class="pixh-qp-hero-cta" id="pixh-qp-share-clip">↗ Share Highlight</button>
+             <div class="pixh-qp-sub-row">
+               <button type="button" class="pixh-qp-pill-btn" id="pixh-qp-save-clip"><span>⬇</span>Save</button>
+               <button type="button" class="pixh-qp-pill-btn" id="pixh-qp-post-clip"><span>🎬</span>Moments</button>
+               <button type="button" class="pixh-qp-pill-btn" id="pixh-qp-later"><span>⏰</span>Later</button>
+             </div>`
+          : `<button type="button" class="pixh-qp-hero-cta" id="pixh-qp-share">↗ Share Rank Card</button>
+             <div class="pixh-qp-sub-row two-col">
+               <button type="button" class="pixh-qp-pill-btn" id="pixh-qp-detail"><span>🎮</span>Game Page</button>
+               <button type="button" class="pixh-qp-pill-btn" id="pixh-qp-later"><span>⏰</span>Remind Later</button>
+             </div>`}
       </div>
-      <button type="button" class="pixh-qp-later" id="pixh-qp-later">⏰ Do It Later (Remind me in 5–10 min)</button>
     </div>
   `;
-  pop.classList.remove("hidden");
-  el("pixh-qp-close").onclick = closePostQuitPopup;
+
+  clearTimeout(window.__pixhQpCloseTimer);
+  pop.classList.remove("hidden", "is-closing", "is-open");
+  requestAnimationFrame(() => requestAnimationFrame(() => pop.classList.add("is-open")));
+
+  // Backdrop click dismisses effortlessly (zero trapping)
+  pop.onclick = (e) => { if (e.target === pop) closePostQuitPopup(); };
+  el("pixh-qp-close").onclick = () => { vibrate(8); closePostQuitPopup(); };
+
+  // Tap video to play/pause; mute button toggles sound
+  const vid = el("pixh-qp-video");
+  const muteBtn = el("pixh-qp-mute");
+  if (vid) {
+    vid.onclick = () => {
+      if (vid.paused) vid.play().catch(() => {});
+      else vid.pause();
+    };
+  }
+  if (vid && muteBtn) {
+    muteBtn.onclick = (e) => {
+      e.stopPropagation();
+      vid.muted = !vid.muted;
+      muteBtn.textContent = vid.muted ? "🔇" : "🔊";
+    };
+  }
+
   if (el("pixh-qp-share")) {
     el("pixh-qp-share").onclick = () => {
+      vibrate(10);
       closePostQuitPopup();
       if (typeof openRankShareModal === "function") openRankShareModal({ gameId, rank, score });
     };
   }
   if (el("pixh-qp-detail")) {
     el("pixh-qp-detail").onclick = () => {
+      vibrate(8);
       closePostQuitPopup();
       const g = (storeData?.games || []).find((x) => x.id === gameId);
       if (g) openGameDetail(g);
     };
   }
-  if (clipInfo && el("pixh-qp-save-clip")) {
-    el("pixh-qp-save-clip").onclick = () => pixhRecSaveClipToDevice(clipInfo);
+  if (hasClip && el("pixh-qp-save-clip")) {
+    el("pixh-qp-save-clip").onclick = () => { vibrate(10); pixhRecSaveClipToDevice(clipInfo); };
   }
-  if (clipInfo && el("pixh-qp-share-clip")) {
-    el("pixh-qp-share-clip").onclick = () => pixhRecShareClipNative(clipInfo);
+  if (hasClip && el("pixh-qp-share-clip")) {
+    el("pixh-qp-share-clip").onclick = () => { vibrate(12); pixhRecShareClipNative(clipInfo); };
   }
-  if (clipInfo && el("pixh-qp-post-clip")) {
+  if (hasClip && el("pixh-qp-post-clip")) {
     el("pixh-qp-post-clip").onclick = () => {
+      vibrate(12);
       pixhRecPostClipToMoments(clipInfo);
       closePostQuitPopup();
       const g = (storeData?.games || []).find((x) => x.id === gameId);
       if (g) openGameDetail(g);
     };
   }
-  el("pixh-qp-later").onclick = () => {
-    closePostQuitPopup();
-    schedulePixhHypeReminder({ gameId, title, score });
-  };
+  if (el("pixh-qp-later")) {
+    el("pixh-qp-later").onclick = () => {
+      vibrate(8);
+      closePostQuitPopup();
+      schedulePixhHypeReminder({ gameId, title, score });
+    };
+  }
+}
+
+
+function showToast(msg, durationMs = 2400) {
+  if (!msg) return;
+  let t = el("pixh-quick-toast");
+  if (!t) {
+    t = document.createElement("div");
+    t.id = "pixh-quick-toast";
+    t.style.cssText = "position:fixed;left:50%;bottom:max(24px,env(safe-area-inset-bottom));transform:translate(-50%,16px);z-index:160;padding:10px 16px;border-radius:999px;background:rgba(10,18,34,0.86);color:#f8fafc;border:1px solid rgba(255,255,255,0.22);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);font-size:12.5px;font-weight:800;letter-spacing:0.01em;box-shadow:0 10px 28px rgba(0,0,0,0.34);opacity:0;pointer-events:none;transition:opacity 0.22s ease,transform 0.26s cubic-bezier(0.22,1,0.36,1);max-width:88vw;text-align:center;";
+    document.body.appendChild(t);
+  }
+  t.textContent = String(msg);
+  clearTimeout(window.__pixhToastTimer);
+  requestAnimationFrame(() => {
+    t.style.opacity = "1";
+    t.style.transform = "translate(-50%,0)";
+  });
+  window.__pixhToastTimer = setTimeout(() => {
+    t.style.opacity = "0";
+    t.style.transform = "translate(-50%,14px)";
+  }, durationMs);
 }
 
 // === STAGE 2: IN-GAME CANVAS SCREEN RECORDER + AUTO GAME-THEME GEOMETRIC PIXH BORDER ===
@@ -2987,14 +3090,13 @@ function ensurePixhPlayerRecHud() {
     hud.id = "pixh-player-rec-hud";
     hud.className = "pixh-player-rec-hud";
     hud.innerHTML = `
-      <button type="button" class="pixh-rec-fab" id="pixh-rec-fab" title="Record gameplay with PIXH gaming border">
-        <span class="dot"></span>
-        <span id="pixh-rec-fab-lbl">REC</span>
+      <button type="button" class="pixh-rec-dot-btn" id="pixh-rec-fab" aria-label="Toggle gameplay recording" title="Tap to record / stop">
+        <span class="pixh-rec-tiny-dot"></span>
       </button>
     `;
     player.appendChild(hud);
     el("pixh-rec-fab").onclick = () => {
-      vibrate(12);
+      vibrate(10);
       if (pixhRecState.active) pixhRecStopInternal(false);
       else pixhRecStart(pixhRecState.game);
     };
@@ -3004,17 +3106,9 @@ function ensurePixhPlayerRecHud() {
 
 function updatePixhRecHudUI() {
   const fab = el("pixh-rec-fab");
-  const lbl = el("pixh-rec-fab-lbl");
-  if (!fab || !lbl) return;
+  if (!fab) return;
   fab.classList.toggle("recording", pixhRecState.active);
-  if (!pixhRecState.active) {
-    lbl.textContent = "REC";
-  } else {
-    const sec = Math.floor((Date.now() - pixhRecState.startMs) / 1000);
-    const mm = String(Math.floor(sec / 60)).padStart(2, "0");
-    const ss = String(sec % 60).padStart(2, "0");
-    lbl.textContent = `${mm}:${ss}`;
-  }
+  fab.setAttribute("aria-pressed", pixhRecState.active ? "true" : "false");
 }
 
 function findGameSourceCanvas() {
