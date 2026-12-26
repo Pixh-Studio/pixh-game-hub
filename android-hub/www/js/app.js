@@ -2453,7 +2453,8 @@ function openGameDetail(game) {
             <rect x="206" y="30" width="62" height="12"/>
           </svg>
           <div class="pixh-header-stack">
-            <span class="pixh-header-sub">GAMES STORE</span>
+            <span class="pixh-header-sub">GAMES</span>
+            <span class="pixh-header-sub">STORE</span>
           </div>
         </div>
       </div>
