@@ -2627,3 +2627,385 @@ body {
   border: 1px solid var(--glass-border);
   box-shadow: var(--shadow), inset 0 1px 0 var(--glass-specular);
 }
+
+/* === PSYCHOLOGICAL UX & TRANSITION POLISH (SPRING OVERLAY + POSTER BACK + TINY RED REC DOT + TROPHY SHEET) === */
+.pixh-gd-overlay {
+  animation: none !important;
+  opacity: 0;
+  transform: translate3d(0, 22px, 0) scale(0.975);
+  transition: opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1), transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+}
+.pixh-gd-overlay.is-open {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.pixh-gd-overlay.is-closing {
+  opacity: 0;
+  transform: translate3d(0, 18px, 0) scale(0.975);
+  transition: opacity 0.19s ease-in, transform 0.2s ease-in;
+}
+.pixh-gd-power {
+  opacity: 0;
+  transform: translate3d(0, 14px, 0);
+  transition: opacity 0.32s cubic-bezier(0.22, 1, 0.36, 1) 0.05s, transform 0.36s cubic-bezier(0.22, 1, 0.36, 1) 0.05s;
+}
+.pixh-gd-overlay.is-open .pixh-gd-power {
+  opacity: 1;
+  transform: translate3d(0, 0, 0);
+}
+.pixh-gd-panel.active {
+  animation: pixhPanelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes pixhPanelIn {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: translate3d(0, 0, 0); }
+}
+
+/* Poster Wrapper + Floating Back Button Over Poster Image */
+.pixh-gd-hero-wrap {
+  position: relative;
+  width: 100%;
+}
+.pixh-gd-hero-back {
+  position: absolute;
+  top: 12px;
+  left: max(14px, env(safe-area-inset-left));
+  z-index: 8;
+  width: 36px;
+  height: 36px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  background: rgba(10, 18, 34, 0.46);
+  backdrop-filter: blur(12px) saturate(160%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  cursor: pointer;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.26);
+  transition: transform 0.14s ease, background 0.18s ease;
+}
+.pixh-gd-hero-back:active {
+  transform: scale(0.91);
+  background: rgba(10, 18, 34, 0.68);
+}
+
+/* Crisp Title Legibility + Single-Row Frame Strip + Tactile Press */
+.pixh-gd-title {
+  text-shadow: 0 2px 14px color-mix(in srgb, var(--bg-base) 88%, transparent);
+}
+.pixh-gd-goal-hint {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+.pixh-gd-border-strip {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding-bottom: 2px;
+}
+.pixh-gd-border-strip::-webkit-scrollbar { display: none; }
+.pixh-gd-border-chip {
+  flex-shrink: 0;
+}
+.pixh-gd-play-btn:active,
+.pixh-gd-rec-btn:active,
+.pixh-gd-border-chip:active,
+.pixh-gd-tab:active {
+  transform: scale(0.96);
+}
+
+/* Ultra-Minimal Tiny Glowing Red Dot REC Indicator (Extreme Top-Right Corner) */
+.pixh-player-rec-hud {
+  position: fixed;
+  top: max(6px, env(safe-area-inset-top));
+  right: max(6px, env(safe-area-inset-right));
+  z-index: 105;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+}
+.pixh-rec-dot-btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.pixh-rec-tiny-dot {
+  position: relative;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: rgba(255, 59, 92, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), background 0.22s ease, box-shadow 0.22s ease;
+}
+.pixh-rec-dot-btn.recording .pixh-rec-tiny-dot {
+  width: 9px;
+  height: 9px;
+  background: #ff2442;
+  border-color: rgba(255, 220, 226, 0.9);
+  box-shadow: 0 0 8px #ff2442, 0 0 18px rgba(255, 36, 66, 0.85);
+  animation: pixhTinyDotGlow 1.35s ease-in-out infinite;
+}
+.pixh-rec-dot-btn.recording .pixh-rec-tiny-dot::after {
+  content: "";
+  position: absolute;
+  inset: -4px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 36, 66, 0.72);
+  animation: pixhTinyDotRing 1.35s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+@keyframes pixhTinyDotGlow {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.14); opacity: 0.78; }
+}
+@keyframes pixhTinyDotRing {
+  0% { transform: scale(0.8); opacity: 0.85; }
+  100% { transform: scale(2.1); opacity: 0; }
+}
+
+/* Psychologically Crafted Post-Quit Trophy Bottom-Sheet (Zero Annoyance, Maximum Pride) */
+.pixh-qp-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: rgba(6, 12, 26, 0.46);
+  backdrop-filter: blur(10px) saturate(140%);
+  -webkit-backdrop-filter: blur(10px) saturate(140%);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding: 0;
+  opacity: 0;
+  transition: opacity 0.24s ease;
+}
+.pixh-qp-backdrop.is-open {
+  opacity: 1;
+}
+.pixh-qp-backdrop.is-closing {
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+.pixh-qp-sheet {
+  width: 100%;
+  max-width: 440px;
+  max-height: 88vh;
+  overflow-y: auto;
+  background:
+    radial-gradient(circle at 12% 0%, var(--orb-1), transparent 55%),
+    radial-gradient(circle at 92% 18%, var(--orb-2), transparent 52%),
+    var(--bg-base);
+  border-top: 1.5px solid var(--glass-border);
+  border-left: 1px solid var(--glass-border);
+  border-right: 1px solid var(--glass-border);
+  border-radius: 26px 26px 0 0;
+  padding: 10px 16px calc(18px + env(safe-area-inset-bottom));
+  color: var(--text);
+  box-shadow: 0 -18px 48px rgba(2, 6, 23, 0.34), inset 0 1px 0 var(--glass-specular);
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.34s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+.pixh-qp-backdrop.is-open .pixh-qp-sheet {
+  transform: translate3d(0, 0, 0);
+}
+.pixh-qp-backdrop.is-closing .pixh-qp-sheet {
+  transform: translate3d(0, 100%, 0);
+  transition: transform 0.21s ease-in;
+}
+.pixh-qp-grab {
+  width: 38px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 22%, transparent);
+  margin: 0 auto 12px;
+}
+.pixh-qp-toprow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.pixh-qp-copy { min-width: 0; }
+.pixh-qp-title {
+  font-size: 16.5px;
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1.18;
+}
+.pixh-qp-sub {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pixh-qp-close {
+  width: 32px;
+  height: 32px;
+  border-radius: 11px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text);
+  font-size: 17px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  cursor: pointer;
+}
+.pixh-qp-stage {
+  position: relative;
+  width: 100%;
+  border-radius: 18px;
+  overflow: hidden;
+  background: #030712;
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 12px 28px rgba(2, 6, 23, 0.28);
+  margin-bottom: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: 44vh;
+}
+.pixh-qp-stage video {
+  width: 100%;
+  max-height: 44vh;
+  display: block;
+  object-fit: contain;
+  cursor: pointer;
+}
+.pixh-qp-stage-top {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+}
+.pixh-qp-float-badge {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(6, 12, 26, 0.66);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  color: #f8fafc;
+  font-size: 10px;
+  font-weight: 900;
+  letter-spacing: 0.05em;
+}
+.pixh-qp-float-meta {
+  padding: 4px 8px;
+  border-radius: 999px;
+  background: rgba(6, 12, 26, 0.58);
+  color: #e2e8f0;
+  font-size: 10px;
+  font-weight: 800;
+}
+.pixh-qp-mute-btn {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.26);
+  background: rgba(6, 12, 26, 0.64);
+  backdrop-filter: blur(10px);
+  color: #fff;
+  font-size: 13px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pixh-qp-trophy-banner {
+  border-radius: 18px;
+  padding: 18px 14px;
+  text-align: center;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  margin-bottom: 14px;
+}
+.pixh-qp-trophy-score {
+  font-size: 30px;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  margin-top: 8px;
+}
+.pixh-qp-trophy-sub {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--muted);
+  margin-top: 2px;
+}
+.pixh-qp-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+.pixh-qp-hero-cta {
+  width: 100%;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--glass-specular));
+  border-radius: 15px;
+  padding: 13px 16px;
+  background: linear-gradient(135deg, var(--accent) 0%, color-mix(in srgb, var(--accent) 68%, #38bdf8) 100%);
+  color: var(--accent-text);
+  font-size: 14px;
+  font-weight: 900;
+  letter-spacing: 0.01em;
+  cursor: pointer;
+  box-shadow: 0 10px 24px color-mix(in srgb, var(--accent) 34%, transparent), inset 0 1px 1px rgba(255, 255, 255, 0.42);
+  transition: transform 0.14s ease;
+}
+.pixh-qp-hero-cta:active { transform: scale(0.97); }
+.pixh-qp-sub-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pixh-qp-sub-row.two-col {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.pixh-qp-pill-btn {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--glass-blur)) saturate(160%);
+  color: var(--text);
+  border-radius: 13px;
+  padding: 10px 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  cursor: pointer;
+  box-shadow: inset 0 1px 0 var(--glass-specular);
+  transition: transform 0.14s ease;
+}
+.pixh-qp-pill-btn:active { transform: scale(0.95); }
+@media (min-width: 520px) {
+  .pixh-qp-backdrop { align-items: center; padding: 16px; }
+  .pixh-qp-sheet { border-radius: 24px; border-bottom: 1px solid var(--glass-border); padding-bottom: 18px; }
+}
