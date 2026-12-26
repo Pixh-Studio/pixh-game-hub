@@ -384,6 +384,7 @@ const tagsHtml = (game.tags || []).slice(0, 3).map((t) => `<span class="tag">${e
 
 async function openGame(game) {
   window.__pixhActiveGameId = game.id;
+  window.__pixhLastPlayedGame = game;
   trackGamePlay(game.id);
   recordMissionRound(game.id);
   showGameSplash(3500);
@@ -408,6 +409,7 @@ async function closeGame() {
       finalizedClip = await pixhRecOnGameClose();
     }
   } catch {}
+  const returnGame = window.__pixhLastPlayedGame || (storeData?.games || []).find((g) => g.id === window.__pixhActiveGameId);
   window.__pixhActiveGameId = "";
   hideGameSplashImmediate();
   el("player").classList.add("hidden");
@@ -419,6 +421,7 @@ async function closeGame() {
     await Plugins.StatusBar?.hide();
     await Plugins.ScreenOrientation?.unlock();
   } catch {}
+  try { if (returnGame) openGameDetail(returnGame); } catch {}
   try { checkAndShowPostQuitPopup(finalizedClip); } catch {}
 }
 
@@ -1809,9 +1812,16 @@ function initPixhMiniClock() {
     const mins = String(now.getMinutes()).padStart(2, "0");
     const mer = h24 >= 12 ? "PM" : "AM";
     const stamp = `${h12}:${mins} ${mer}`;
+    const markup = `${renderPixhClockSvg(`${h12}:${mins}`)}<span class="pixh-mini-clock-meridiem">${mer}</span>`;
+    window.__pixhClockMarkup = markup;
+    document.querySelectorAll(".pixh-mini-clock").forEach((node) => {
+      if (node.dataset.stamp !== stamp) {
+        node.dataset.stamp = stamp;
+        node.innerHTML = markup;
+      }
+    });
     if (stamp === lastStamp) return;
     lastStamp = stamp;
-    clockEl.innerHTML = `${renderPixhClockSvg(`${h12}:${mins}`)}<span class="pixh-mini-clock-meridiem">${mer}</span>`;
   };
   updateClock();
   setInterval(updateClock, 5000);
@@ -2427,11 +2437,32 @@ function openGameDetail(game) {
       <div class="pixh-gd-orb o3"></div>
     </div>
 
-    <div class="pixh-gd-nav" id="pixh-gd-nav">
-      <button type="button" class="pixh-gd-nav-btn" id="pixh-gd-back" aria-label="Back">←</button>
-      <span class="pixh-gd-nav-title">${esc(game.title)}</span>
-      <button type="button" class="pixh-gd-nav-btn" id="pixh-gd-share" aria-label="Share">↗</button>
-    </div>
+    <header class="pixh-gd-nav" id="pixh-gd-nav">
+      <div class="pixh-mini-clock pixh-gd-clock" aria-hidden="true">${window.__pixhClockMarkup || ""}</div>
+      <div class="pixh-gd-nav-left">
+        <button type="button" class="icon-btn glass-chip pixh-gd-back-btn" id="pixh-gd-back" aria-label="Back">${BACK_ICON_SVG}</button>
+        <div class="pixh-header-brand pixh-gd-brand">
+          <svg class="pixh-header-wordmark" viewBox="0 0 268 72" fill="currentColor" aria-label="PIXH">
+            <path d="M 0 0 H 40 A 22 22 0 0 1 40 44 H 12 V 72 H 0 V 32 H 40 A 10 10 0 0 0 40 12 H 0 Z"/>
+            <rect x="84" y="0" width="12" height="72"/>
+            <path d="M 118 0 H 133 L 184 72 H 169 Z"/>
+            <path d="M 118 72 H 133 L 154 42 L 146.5 31.5 Z"/>
+            <path d="M 169 0 H 184 L 164 28 L 156.5 17.5 Z"/>
+            <rect x="206" y="0" width="12" height="72"/>
+            <rect x="256" y="0" width="12" height="72"/>
+            <rect x="206" y="30" width="62" height="12"/>
+          </svg>
+          <div class="pixh-header-stack">
+            <span class="pixh-header-sub">GAMES STORE</span>
+          </div>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button type="button" class="icon-btn glass-chip" id="pixh-gd-settings" aria-label="Settings" title="Settings">
+          ${el("settings-btn")?.innerHTML || `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`}
+        </button>
+      </div>
+    </header>
 
     <div class="pixh-gd-scroll" id="pixh-gd-scroll">
       <div class="pixh-gd-left-pane">
@@ -2554,20 +2585,14 @@ function openGameDetail(game) {
     dock.classList.toggle("visible", y > 260);
   }, { passive: true });
 
-  // Back & Share
+  // Back & Settings (Detail Page Navbar)
   el("pixh-gd-back").onclick = () => { vibrate(10); closeGameDetail(); };
-  el("pixh-gd-share").onclick = async () => {
-    const shareText = `Play ${game.title} on PIXH GAMES STORE! https://pixh-game-hub.pixhstudio.workers.dev/#games`;
-    try {
-      if (Plugins.Share?.share) {
-        await Plugins.Share.share({ title: game.title, text: shareText, url: "https://pixh-game-hub.pixhstudio.workers.dev/#games" });
-      } else if (navigator.share) {
-        await navigator.share({ title: game.title, text: shareText });
-      } else {
-        await navigator.clipboard?.writeText(shareText);
-      }
-    } catch {}
-  };
+  if (el("pixh-gd-settings")) {
+    el("pixh-gd-settings").onclick = () => {
+      vibrate(8);
+      el("settings-modal")?.classList.remove("hidden");
+    };
+  }
 
   // Launch Game
   const launchNow = () => {
