@@ -392,6 +392,7 @@ async function openGame(game) {
   el("game-frame").src = `${window.PIXH_CONFIG.LIBRARY_URL}/${game.path}${sep}v=${encodeURIComponent(v)}`;
   el("player").classList.remove("hidden");
   resetEdgeExit();
+  try { if (typeof pixhRecOnGameOpen === "function") pixhRecOnGameOpen(game); } catch {}
   try {
     await Plugins.StatusBar?.hide();
     if (game.orientation && game.orientation !== "auto") {
@@ -401,6 +402,12 @@ async function openGame(game) {
 }
 
 async function closeGame() {
+  let finalizedClip = null;
+  try {
+    if (typeof pixhRecOnGameClose === "function") {
+      finalizedClip = await pixhRecOnGameClose();
+    }
+  } catch {}
   window.__pixhActiveGameId = "";
   hideGameSplashImmediate();
   el("player").classList.add("hidden");
@@ -412,7 +419,7 @@ async function closeGame() {
     await Plugins.StatusBar?.hide();
     await Plugins.ScreenOrientation?.unlock();
   } catch {}
-  try { checkAndShowPostQuitPopup(); } catch {}
+  try { checkAndShowPostQuitPopup(finalizedClip); } catch {}
 }
 
 function resetEdgeExit() {
@@ -2453,6 +2460,15 @@ function openGameDetail(game) {
                 <span class="lbl">${window.__pixhAutoRecordNextRun ? "ON" : "REC"}</span>
               </button>` : ""}
           </div>
+          ${isLive ? `
+          <div class="pixh-gd-border-strip" id="pixh-gd-border-strip" aria-label="Recording Border Style">
+            <span class="pixh-gd-border-lbl">FRAME:</span>
+            <button type="button" class="pixh-gd-border-chip" data-bstyle="auto">✨ Auto</button>
+            <button type="button" class="pixh-gd-border-chip" data-bstyle="arctic">Arctic</button>
+            <button type="button" class="pixh-gd-border-chip" data-bstyle="neon">Neon</button>
+            <button type="button" class="pixh-gd-border-chip" data-bstyle="emerald">Emerald</button>
+            <button type="button" class="pixh-gd-border-chip" data-bstyle="stealth">Stealth</button>
+          </div>` : ""}
 
           <div class="pixh-gd-hook">
             <div class="pixh-gd-hook-top">
@@ -2573,6 +2589,18 @@ function openGameDetail(game) {
       recBtn.classList.toggle("armed", window.__pixhAutoRecordNextRun);
       recBtn.querySelector(".lbl").textContent = window.__pixhAutoRecordNextRun ? "ON" : "REC";
     };
+  }
+  const borderStrip = el("pixh-gd-border-strip");
+  if (borderStrip) {
+    const savedStyle = (typeof pixhGetBorderStylePref === "function") ? pixhGetBorderStylePref() : "auto";
+    borderStrip.querySelectorAll(".pixh-gd-border-chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.bstyle === savedStyle);
+      chip.onclick = () => {
+        vibrate(8);
+        if (typeof pixhSetBorderStylePref === "function") pixhSetBorderStylePref(chip.dataset.bstyle);
+        borderStrip.querySelectorAll(".pixh-gd-border-chip").forEach((c) => c.classList.toggle("active", c === chip));
+      };
+    });
   }
 
   // Tabs
@@ -2759,10 +2787,15 @@ async function schedulePixhHypeReminder(recordInfo) {
   localStorage.setItem("pixh_pending_hype_record", JSON.stringify({ ...recordInfo, remindAt: Date.now() + delayMin * 60 * 1000 }));
 }
 
-function checkAndShowPostQuitPopup() {
+function checkAndShowPostQuitPopup(clipInfo) {
   const rec = window.__pixhSessionRecordHit;
-  if (!rec) return;
   window.__pixhSessionRecordHit = null;
+  if (!rec && !clipInfo) return;
+
+  const gameId = (rec && rec.gameId) || (clipInfo && clipInfo.gameId) || "";
+  const title = (rec && rec.title) || (clipInfo && clipInfo.title) || "PIXH Games";
+  const score = (rec && Number(rec.score || 0)) || Number(localStorage.getItem(`pixh_pb_${gameId}`) || 0);
+  const rank = Number(localStorage.getItem(`pixh_rank_${gameId}`) || 0);
 
   let pop = el("pixh-quit-popup");
   if (!pop) {
@@ -2771,34 +2804,512 @@ function checkAndShowPostQuitPopup() {
     pop.className = "pixh-qp-backdrop hidden";
     document.body.appendChild(pop);
   }
+
+  const badgeText = rec && clipInfo
+    ? `👑 NEW RECORD (${score.toLocaleString()}) · 🎬 CLIP READY`
+    : clipInfo
+      ? `🎬 PIXH CLIP READY · ${clipInfo.sizeMb} MB`
+      : `👑 NEW RECORD · ${score.toLocaleString()}`;
+
+  const headline = clipInfo ? "Your PIXH Highlight Is Ready!" : "Absolute legend run!";
+  const subtitle = clipInfo
+    ? `Recorded in ${esc(title)} with your PIXH gaming border. Save it to your phone, post to Best Moments, or share in 1 tap.`
+    : `You just set a new mark in ${esc(title)}. Save your rank card or flex it before the hype fades.`;
+
+  const mediaBlock = clipInfo && clipInfo.url
+    ? `<div class="pixh-qp-video-wrap"><video src="${clipInfo.url}" controls playsinline autoplay loop muted></video></div>`
+    : "";
+
   pop.innerHTML = `
     <div class="pixh-qp-card">
       <div class="pixh-qp-head">
-        <span class="pixh-qp-pill">👑 NEW RECORD · ${Number(rec.score || 0).toLocaleString()}</span>
+        <span class="pixh-qp-pill">${badgeText}</span>
         <button type="button" class="pixh-qp-close" id="pixh-qp-close">×</button>
       </div>
-      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">Absolute legend run!</div>
-      <div style="font-size:12px;color:var(--muted);line-height:1.45;">You just set a new mark in ${esc(rec.title || "PIXH Games")}. Save your rank card or flex it before the hype fades.</div>
+      <div style="font-size:15px;font-weight:900;margin-bottom:4px;">${headline}</div>
+      <div style="font-size:12px;color:var(--muted);line-height:1.45;">${subtitle}</div>
+      ${mediaBlock}
       <div class="pixh-qp-grid">
-        <button type="button" class="pixh-qp-btn primary" id="pixh-qp-share">↗ Share Card</button>
-        <button type="button" class="pixh-qp-btn" id="pixh-qp-detail">🎬 Open Page</button>
+        ${clipInfo
+          ? `<button type="button" class="pixh-qp-btn primary" id="pixh-qp-save-clip">⬇ Save to Phone</button>
+             <button type="button" class="pixh-qp-btn" id="pixh-qp-post-clip">🎬 Best Moments</button>
+             <button type="button" class="pixh-qp-btn" id="pixh-qp-share-clip">↗ WhatsApp / Reels</button>
+             <button type="button" class="pixh-qp-btn" id="pixh-qp-share">🏆 Rank Card</button>`
+          : `<button type="button" class="pixh-qp-btn primary" id="pixh-qp-share">↗ Share Card</button>
+             <button type="button" class="pixh-qp-btn" id="pixh-qp-detail">🎬 Open Page</button>`}
       </div>
       <button type="button" class="pixh-qp-later" id="pixh-qp-later">⏰ Do It Later (Remind me in 5–10 min)</button>
     </div>
   `;
   pop.classList.remove("hidden");
   el("pixh-qp-close").onclick = closePostQuitPopup;
-  el("pixh-qp-share").onclick = () => {
-    closePostQuitPopup();
-    if (typeof openRankShareModal === "function") openRankShareModal(rec.gameId);
-  };
-  el("pixh-qp-detail").onclick = () => {
-    closePostQuitPopup();
-    const g = (storeData?.games || []).find((x) => x.id === rec.gameId);
-    if (g) openGameDetail(g);
-  };
+  if (el("pixh-qp-share")) {
+    el("pixh-qp-share").onclick = () => {
+      closePostQuitPopup();
+      if (typeof openRankShareModal === "function") openRankShareModal({ gameId, rank, score });
+    };
+  }
+  if (el("pixh-qp-detail")) {
+    el("pixh-qp-detail").onclick = () => {
+      closePostQuitPopup();
+      const g = (storeData?.games || []).find((x) => x.id === gameId);
+      if (g) openGameDetail(g);
+    };
+  }
+  if (clipInfo && el("pixh-qp-save-clip")) {
+    el("pixh-qp-save-clip").onclick = () => pixhRecSaveClipToDevice(clipInfo);
+  }
+  if (clipInfo && el("pixh-qp-share-clip")) {
+    el("pixh-qp-share-clip").onclick = () => pixhRecShareClipNative(clipInfo);
+  }
+  if (clipInfo && el("pixh-qp-post-clip")) {
+    el("pixh-qp-post-clip").onclick = () => {
+      pixhRecPostClipToMoments(clipInfo);
+      closePostQuitPopup();
+      const g = (storeData?.games || []).find((x) => x.id === gameId);
+      if (g) openGameDetail(g);
+    };
+  }
   el("pixh-qp-later").onclick = () => {
     closePostQuitPopup();
-    schedulePixhHypeReminder(rec);
+    schedulePixhHypeReminder({ gameId, title, score });
   };
+}
+
+// === STAGE 2: IN-GAME CANVAS SCREEN RECORDER + AUTO GAME-THEME GEOMETRIC PIXH BORDER ===
+const PIXH_REC_THEMES = {
+  arctic:  { bgTop: "#040b18", bgBot: "#08172e", accent: "#00f5ff", accent2: "#3b82f6", text: "#eef6ff", bezel: "rgba(0, 245, 255, 0.32)" },
+  neon:    { bgTop: "#09041a", bgBot: "#150a2e", accent: "#c084fc", accent2: "#00f5ff", text: "#f5f3ff", bezel: "rgba(192, 132, 252, 0.36)" },
+  emerald: { bgTop: "#031614", bgBot: "#062b26", accent: "#10b981", accent2: "#34d399", text: "#ecfdf5", bezel: "rgba(16, 185, 129, 0.34)" },
+  ember:   { bgTop: "#1a0706", bgBot: "#2b0d09", accent: "#fb923c", accent2: "#f43f5e", text: "#fff7ed", bezel: "rgba(251, 146, 60, 0.34)" },
+  stealth: { bgTop: "#090d14", bgBot: "#111827", accent: "#e2e8f0", accent2: "#38bdf8", text: "#f8fafc", bezel: "rgba(226, 232, 240, 0.24)" }
+};
+
+function pixhGetBorderStylePref() {
+  try { return localStorage.getItem("pixh_rec_border_style") || "auto"; } catch { return "auto"; }
+}
+function pixhSetBorderStylePref(val) {
+  try { localStorage.setItem("pixh_rec_border_style", val || "auto"); } catch {}
+}
+
+function pixhResolveGameBorderTheme(game) {
+  const pref = pixhGetBorderStylePref();
+  if (pref !== "auto" && PIXH_REC_THEMES[pref]) return PIXH_REC_THEMES[pref];
+  const hay = `${game?.id || ""} ${game?.title || ""} ${game?.category || ""} ${(game?.tags || []).join(" ")} ${game?.theme || ""}`.toLowerCase();
+  if (/(cyber|neon|synth|space|laser|drift|retro)/.test(hay)) return PIXH_REC_THEMES.neon;
+  if (/(emerald|sail|ocean|jungle|forest|island|green)/.test(hay)) return PIXH_REC_THEMES.emerald;
+  if (/(fire|lava|volcano|boss|battle|combat|war|flame)/.test(hay)) return PIXH_REC_THEMES.ember;
+  if (/(shadow|stealth|ops|ninja|dark|sniper)/.test(hay)) return PIXH_REC_THEMES.stealth;
+  return PIXH_REC_THEMES.arctic;
+}
+
+function pixhDrawWordmarkOnCanvas(ctx, x, y, scale, accentColor, mainColor) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(scale, scale);
+  // Open-left-stem P
+  ctx.fillStyle = accentColor;
+  ctx.beginPath();
+  ctx.moveTo(12, 10); ctx.lineTo(54, 10);
+  ctx.bezierCurveTo(65, 10, 72, 17, 72, 28);
+  ctx.bezierCurveTo(72, 39, 65, 46, 54, 46);
+  ctx.lineTo(26, 46); ctx.lineTo(26, 62); ctx.lineTo(12, 62); ctx.lineTo(12, 34); ctx.lineTo(50, 34);
+  ctx.bezierCurveTo(54.5, 34, 57.5, 31.5, 57.5, 28);
+  ctx.bezierCurveTo(57.5, 24.5, 54.5, 22, 50, 22);
+  ctx.lineTo(12, 22); ctx.closePath(); ctx.fill();
+  // Straight bar I
+  ctx.fillStyle = mainColor;
+  ctx.fillRect(88, 10, 14, 52);
+  // Split-diagonal stencil X
+  ctx.beginPath();
+  ctx.moveTo(120, 10); ctx.lineTo(137, 10); ctx.lineTo(155, 32);
+  ctx.lineTo(173, 10); ctx.lineTo(190, 10); ctx.lineTo(164, 41);
+  ctx.lineTo(191, 62); ctx.lineTo(173, 62); ctx.lineTo(155, 47);
+  ctx.lineTo(137, 62); ctx.lineTo(119, 62); ctx.lineTo(146, 41);
+  ctx.closePath(); ctx.fill();
+  // Wide architectural H
+  ctx.beginPath();
+  ctx.moveTo(206, 10); ctx.lineTo(220, 10); ctx.lineTo(220, 30);
+  ctx.lineTo(244, 30); ctx.lineTo(244, 10); ctx.lineTo(258, 10);
+  ctx.lineTo(258, 62); ctx.lineTo(244, 62); ctx.lineTo(244, 42);
+  ctx.lineTo(220, 42); ctx.lineTo(220, 62); ctx.lineTo(206, 62);
+  ctx.closePath(); ctx.fill();
+  ctx.restore();
+}
+
+const pixhRecState = {
+  active: false,
+  game: null,
+  recorder: null,
+  chunks: [],
+  rafId: null,
+  startMs: 0,
+  compCanvas: null,
+  compCtx: null,
+  displayStream: null,
+  displayVideo: null,
+  lastClipUrl: null,
+  stopPromiseResolve: null
+};
+
+function ensurePixhPlayerRecHud() {
+  const player = el("player");
+  if (!player) return null;
+  let hud = el("pixh-player-rec-hud");
+  if (!hud) {
+    hud = document.createElement("div");
+    hud.id = "pixh-player-rec-hud";
+    hud.className = "pixh-player-rec-hud";
+    hud.innerHTML = `
+      <button type="button" class="pixh-rec-fab" id="pixh-rec-fab" title="Record gameplay with PIXH gaming border">
+        <span class="dot"></span>
+        <span id="pixh-rec-fab-lbl">REC</span>
+      </button>
+    `;
+    player.appendChild(hud);
+    el("pixh-rec-fab").onclick = () => {
+      vibrate(12);
+      if (pixhRecState.active) pixhRecStopInternal(false);
+      else pixhRecStart(pixhRecState.game);
+    };
+  }
+  return hud;
+}
+
+function updatePixhRecHudUI() {
+  const fab = el("pixh-rec-fab");
+  const lbl = el("pixh-rec-fab-lbl");
+  if (!fab || !lbl) return;
+  fab.classList.toggle("recording", pixhRecState.active);
+  if (!pixhRecState.active) {
+    lbl.textContent = "REC";
+  } else {
+    const sec = Math.floor((Date.now() - pixhRecState.startMs) / 1000);
+    const mm = String(Math.floor(sec / 60)).padStart(2, "0");
+    const ss = String(sec % 60).padStart(2, "0");
+    lbl.textContent = `${mm}:${ss}`;
+  }
+}
+
+function findGameSourceCanvas() {
+  try {
+    const frame = el("game-frame");
+    const doc = frame?.contentDocument;
+    if (!doc) return null;
+    const canvases = Array.from(doc.querySelectorAll("canvas"));
+    if (!canvases.length) return null;
+    canvases.sort((a, b) => (b.width * b.height) - (a.width * a.height));
+    return canvases[0];
+  } catch {
+    return null;
+  }
+}
+
+async function pixhRecStart(game) {
+  if (pixhRecState.active || !game) return;
+  if (typeof MediaRecorder === "undefined") {
+    showToast?.("Screen recording is not supported on this device browser.");
+    return;
+  }
+
+  let sourceCanvas = findGameSourceCanvas();
+  let displayVideo = null;
+  let displayStream = null;
+
+  if (!sourceCanvas && navigator.mediaDevices?.getDisplayMedia) {
+    try {
+      displayStream = await navigator.mediaDevices.getDisplayMedia({
+        video: { frameRate: 30 },
+        audio: false
+      });
+      displayVideo = document.createElement("video");
+      displayVideo.srcObject = displayStream;
+      displayVideo.muted = true;
+      displayVideo.playsInline = true;
+      await displayVideo.play();
+    } catch {
+      displayStream = null;
+      displayVideo = null;
+    }
+  }
+
+  if (!sourceCanvas && !displayVideo) {
+    showToast?.("Tap REC again once the game finishes loading, or allow screen capture.");
+    return;
+  }
+
+  const isPortrait = window.innerHeight > window.innerWidth;
+  const W = isPortrait ? 540 : 960;
+  const H = isPortrait ? 960 : 540;
+  const compCanvas = document.createElement("canvas");
+  compCanvas.width = W;
+  compCanvas.height = H;
+  const compCtx = compCanvas.getContext("2d");
+
+  pixhRecState.compCanvas = compCanvas;
+  pixhRecState.compCtx = compCtx;
+  pixhRecState.displayStream = displayStream;
+  pixhRecState.displayVideo = displayVideo;
+  pixhRecState.chunks = [];
+  pixhRecState.startMs = Date.now();
+  pixhRecState.active = true;
+  updatePixhRecHudUI();
+
+  const th = pixhResolveGameBorderTheme(game);
+  const playerHandle = `@${(localStorage.getItem("pixh_player_name") || "PIXH_Player").replace(/^@/, "")}`;
+  const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 26);
+
+  const drawFrame = () => {
+    if (!pixhRecState.active) return;
+    const bg = compCtx.createLinearGradient(0, 0, W, H);
+    bg.addColorStop(0, th.bgTop);
+    bg.addColorStop(1, th.bgBot);
+    compCtx.fillStyle = bg;
+    compCtx.fillRect(0, 0, W, H);
+
+    const padX = isPortrait ? 20 : 26;
+    const topBar = isPortrait ? 104 : 52;
+    const botBar = isPortrait ? 96 : 44;
+    const vx = padX, vy = topBar, vw = W - padX * 2, vh = H - topBar - botBar;
+    const cut = 16;
+
+    compCtx.save();
+    compCtx.beginPath();
+    compCtx.moveTo(vx + cut, vy); compCtx.lineTo(vx + vw - cut, vy);
+    compCtx.lineTo(vx + vw, vy + cut); compCtx.lineTo(vx + vw, vy + vh - cut);
+    compCtx.lineTo(vx + vw - cut, vy + vh); compCtx.lineTo(vx + cut, vy + vh);
+    compCtx.lineTo(vx, vy + vh - cut); compCtx.lineTo(vx, vy + cut);
+    compCtx.closePath();
+    compCtx.clip();
+
+    const srcEl = findGameSourceCanvas() || displayVideo;
+    if (srcEl) {
+      const sw0 = srcEl.videoWidth || srcEl.width || vw;
+      const sh0 = srcEl.videoHeight || srcEl.height || vh;
+      const srcR = sw0 / Math.max(1, sh0);
+      const dstR = vw / Math.max(1, vh);
+      let sx = 0, sy = 0, sw = sw0, sh = sh0;
+      if (srcR > dstR) { sw = sh0 * dstR; sx = (sw0 - sw) / 2; }
+      else { sh = sw0 / dstR; sy = (sh0 - sh) / 2; }
+      try { compCtx.drawImage(srcEl, sx, sy, sw, sh, vx, vy, vw, vh); } catch {}
+    }
+    compCtx.restore();
+
+    const rail = compCtx.createLinearGradient(vx, vy, vx + vw, vy + vh);
+    rail.addColorStop(0, th.accent);
+    rail.addColorStop(0.5, th.bezel);
+    rail.addColorStop(1, th.accent2);
+    compCtx.strokeStyle = rail;
+    compCtx.lineWidth = 2.5;
+    compCtx.beginPath();
+    compCtx.moveTo(vx + cut, vy); compCtx.lineTo(vx + vw - cut, vy);
+    compCtx.lineTo(vx + vw, vy + cut); compCtx.lineTo(vx + vw, vy + vh - cut);
+    compCtx.lineTo(vx + vw - cut, vy + vh); compCtx.lineTo(vx + cut, vy + vh);
+    compCtx.lineTo(vx, vy + vh - cut); compCtx.lineTo(vx, vy + cut);
+    compCtx.closePath();
+    compCtx.stroke();
+
+    const bLen = 24, o = 5;
+    compCtx.save();
+    compCtx.strokeStyle = th.accent;
+    compCtx.lineWidth = 3.2;
+    compCtx.beginPath();
+    compCtx.moveTo(vx - o, vy + bLen); compCtx.lineTo(vx - o, vy + cut - 2); compCtx.lineTo(vx + cut - 2, vy - o); compCtx.lineTo(vx + bLen, vy - o);
+    compCtx.moveTo(vx + vw - bLen, vy - o); compCtx.lineTo(vx + vw - cut + 2, vy - o); compCtx.lineTo(vx + vw + o, vy + cut - 2); compCtx.lineTo(vx + vw + o, vy + bLen);
+    compCtx.moveTo(vx - o, vy + vh - bLen); compCtx.lineTo(vx - o, vy + vh - cut + 2); compCtx.lineTo(vx + cut - 2, vy + vh + o); compCtx.lineTo(vx + bLen, vy + vh + o);
+    compCtx.moveTo(vx + vw - bLen, vy + vh + o); compCtx.lineTo(vx + vw - cut + 2, vy + vh + o); compCtx.lineTo(vx + vw + o, vy + vh - cut + 2); compCtx.lineTo(vx + vw + o, vy + vh - bLen);
+    compCtx.stroke();
+    compCtx.restore();
+
+    pixhDrawWordmarkOnCanvas(compCtx, vx + 4, isPortrait ? 20 : 14, isPortrait ? 0.34 : 0.3, th.accent, th.text);
+    compCtx.fillStyle = th.text;
+    compCtx.font = `800 ${isPortrait ? 15 : 13.5}px Inter, system-ui, sans-serif`;
+    if (isPortrait) compCtx.fillText(gameTitle, vx + 6, 72);
+    else compCtx.fillText(gameTitle, vx + 98, 32);
+
+    const sec = Math.floor((Date.now() - pixhRecState.startMs) / 1000);
+    const tStr = `REC ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
+    compCtx.font = "800 12px Inter, system-ui, sans-serif";
+    const tw = compCtx.measureText(tStr).width + 26;
+    const bx = vx + vw - tw - 4, by = isPortrait ? 20 : 14;
+    compCtx.fillStyle = "rgba(255,59,92,0.22)";
+    compCtx.strokeStyle = "#ff3b5c";
+    compCtx.lineWidth = 1.4;
+    compCtx.beginPath();
+    compCtx.roundRect(bx, by, tw, 24, 99);
+    compCtx.fill();
+    compCtx.stroke();
+    compCtx.fillStyle = "#ff3b5c";
+    compCtx.beginPath();
+    compCtx.arc(bx + 11, by + 12, 4, 0, Math.PI * 2);
+    compCtx.fill();
+    compCtx.fillStyle = "#fff";
+    compCtx.fillText(tStr, bx + 20, by + 16);
+
+    const footY = vy + vh + (isPortrait ? 44 : 28);
+    compCtx.fillStyle = th.accent;
+    compCtx.font = `700 ${isPortrait ? 13.5 : 12}px Inter, system-ui, sans-serif`;
+    compCtx.fillText(playerHandle, vx + 6, footY);
+    const promo = "PLAY FREE ON PIXH GAMES STORE";
+    compCtx.fillStyle = "rgba(238,246,255,0.72)";
+    compCtx.font = "700 11px Inter, system-ui, sans-serif";
+    compCtx.fillText(promo, vx + vw - compCtx.measureText(promo).width - 6, footY);
+
+    updatePixhRecHudUI();
+    pixhRecState.rafId = requestAnimationFrame(drawFrame);
+  };
+
+  drawFrame();
+
+  const stream = compCanvas.captureStream(30);
+  const mime = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"].find((m) => MediaRecorder.isTypeSupported(m)) || "";
+  const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 2400000 }) : new MediaRecorder(stream);
+  mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) pixhRecState.chunks.push(e.data); };
+  mr.onstop = () => {
+    const blob = new Blob(pixhRecState.chunks, { type: mime || "video/webm" });
+    if (pixhRecState.lastClipUrl) URL.revokeObjectURL(pixhRecState.lastClipUrl);
+    const url = URL.createObjectURL(blob);
+    pixhRecState.lastClipUrl = url;
+    const clipInfo = {
+      gameId: game.id,
+      title: game.title,
+      blob,
+      url,
+      sizeMb: (blob.size / (1024 * 1024)).toFixed(2),
+      createdAt: Date.now()
+    };
+    if (pixhRecState.stopPromiseResolve) {
+      const fn = pixhRecState.stopPromiseResolve;
+      pixhRecState.stopPromiseResolve = null;
+      fn(clipInfo);
+    }
+  };
+  pixhRecState.recorder = mr;
+  mr.start(250);
+}
+
+function pixhRecStopInternal(returnPromise) {
+  if (!pixhRecState.active) return returnPromise ? Promise.resolve(null) : null;
+  pixhRecState.active = false;
+  if (pixhRecState.rafId) cancelAnimationFrame(pixhRecState.rafId);
+  pixhRecState.rafId = null;
+  if (pixhRecState.displayStream) {
+    try { pixhRecState.displayStream.getTracks().forEach((t) => t.stop()); } catch {}
+    pixhRecState.displayStream = null;
+  }
+  updatePixhRecHudUI();
+  const mr = pixhRecState.recorder;
+  if (!mr || mr.state === "inactive") return returnPromise ? Promise.resolve(null) : null;
+  if (returnPromise) {
+    return new Promise((resolve) => {
+      pixhRecState.stopPromiseResolve = resolve;
+      mr.stop();
+      setTimeout(() => {
+        if (pixhRecState.stopPromiseResolve) {
+          const fn = pixhRecState.stopPromiseResolve;
+          pixhRecState.stopPromiseResolve = null;
+          fn(null);
+        }
+      }, 2200);
+    });
+  }
+  mr.stop();
+  return null;
+}
+
+function pixhRecOnGameOpen(game) {
+  pixhRecState.game = game;
+  ensurePixhPlayerRecHud();
+  updatePixhRecHudUI();
+  if (window.__pixhAutoRecordNextRun) {
+    window.__pixhAutoRecordNextRun = false;
+    setTimeout(() => {
+      if (window.__pixhActiveGameId === game.id && !pixhRecState.active) {
+        pixhRecStart(game);
+      }
+    }, 1800);
+  }
+}
+
+async function pixhRecOnGameClose() {
+  if (!pixhRecState.active) return null;
+  return await pixhRecStopInternal(true);
+}
+
+async function pixhBlobToBase64(blob) {
+  return await new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onloadend = () => resolve(String(r.result || "").split(",")[1] || "");
+    r.onerror = reject;
+    r.readAsDataURL(blob);
+  });
+}
+
+async function pixhRecSaveClipToDevice(clipInfo) {
+  const filename = `PIXH_${String(clipInfo.gameId || "clip").replace(/[^a-z0-9_-]/gi, "")}_${Date.now()}.webm`;
+  try {
+    const FS = window.Capacitor?.Plugins?.Filesystem;
+    if (FS?.writeFile) {
+      const b64 = await pixhBlobToBase64(clipInfo.blob);
+      const res = await FS.writeFile({
+        path: `PIXH_Clips/${filename}`,
+        data: b64,
+        directory: "DOCUMENTS",
+        recursive: true
+      });
+      clipInfo.nativeUri = res.uri;
+      showToast?.("Saved to Documents/PIXH_Clips!");
+      return res.uri;
+    }
+  } catch {}
+  const a = document.createElement("a");
+  a.href = clipInfo.url;
+  a.download = filename;
+  a.click();
+  showToast?.("Clip downloaded!");
+  return null;
+}
+
+async function pixhRecShareClipNative(clipInfo) {
+  try {
+    const Share = window.Capacitor?.Plugins?.Share;
+    if (Share?.share) {
+      let uri = clipInfo.nativeUri;
+      if (!uri) uri = await pixhRecSaveClipToDevice(clipInfo);
+      await Share.share({
+        title: `${clipInfo.title} · PIXH Highlight`,
+        text: `Check out my gameplay clip from ${clipInfo.title} on PIXH Games Store! 🎮🔥`,
+        url: uri || "https://pixh-game-hub.pixhstudio.workers.dev/#games"
+      });
+      return;
+    }
+    if (navigator.share) {
+      const file = new File([clipInfo.blob], `PIXH_${clipInfo.gameId}.webm`, { type: "video/webm" });
+      if (navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ title: clipInfo.title, files: [file] });
+        return;
+      }
+    }
+  } catch {}
+  await pixhRecSaveClipToDevice(clipInfo);
+}
+
+function pixhRecPostClipToMoments(clipInfo) {
+  try {
+    const key = `pixh_moments_${clipInfo.gameId}`;
+    const list = JSON.parse(localStorage.getItem(key) || "[]");
+    const playerName = localStorage.getItem("pixh_player_name") || "PIXH Player";
+    list.unshift({
+      id: `clip_${Date.now()}`,
+      type: "video",
+      src: clipInfo.url,
+      author: `@${playerName}`,
+      caption: `Recorded in ${clipInfo.title} with PIXH Gaming Border 🎬`,
+      likes: 1,
+      liked: true,
+      at: Date.now()
+    });
+    localStorage.setItem(key, JSON.stringify(list.slice(0, 12)));
+    showToast?.("Posted to Best Moments!");
+  } catch {}
 }
