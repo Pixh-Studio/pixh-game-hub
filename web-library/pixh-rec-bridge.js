@@ -1,7 +1,7 @@
-/* PIXH In-Game Screen Recorder Bridge v2 (Full-Screen 2D-Direct + WebGL-Safe + MP4-First + Low-Lag 24fps)
+/* PIXH In-Game Screen Recorder Bridge v3 (Zero-Stretch + Valid-Duration MP4 + Full-Screen 24fps)
  * Place at: pixh-game-hub/pixh-rec-bridge.js
- * Add 1 line before </body> in each game's index.html:
- *   <script src="/pixh-rec-bridge.js?v=2"></script>
+ * In each game's index.html before </body>:
+ *   <script src="/pixh-rec-bridge.js?v=3"></script>
  */
 (function () {
   if (window.__PIXH_REC_BRIDGE_LOADED__) return;
@@ -16,7 +16,6 @@
   };
 
   const MIME_CANDIDATES = [
-    "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
     "video/mp4;codecs=avc1.42E01E",
     "video/mp4;codecs=h264",
     "video/mp4",
@@ -43,12 +42,7 @@
   }
 
   function isWebGLCanvas(canvas) {
-    try {
-      // If getContext("2d") returns null on an existing initialized canvas, it is WebGL/WebGPU
-      return !canvas.getContext("2d");
-    } catch {
-      return true;
-    }
+    try { return !canvas.getContext("2d"); } catch { return true; }
   }
 
   function drawWordmark(ctx, x, y, scale, accentColor, mainColor) {
@@ -143,7 +137,6 @@
       return;
     }
 
-    // Only pipe through captureStream -> <video> for WebGL/3D canvases (2D canvases draw directly at 100% full buffer!)
     const useWebGLPipe = isWebGLCanvas(srcCanvas);
     let srcVideo = null;
     let srcStream = null;
@@ -163,10 +156,18 @@
       }
     }
 
-    const r = srcCanvas.getBoundingClientRect();
-    const initW = r.width || srcCanvas.width || window.innerWidth;
-    const initH = r.height || srcCanvas.height || window.innerHeight;
-    const isPortrait = initH >= initW;
+    const game = cfg?.game || { id: "pixh", title: document.title || "PIXH GAME" };
+    // Respect explicit game orientation so landscape 3D games never lock to portrait during rotation!
+    const orientPref = String(game.orientation || "").toLowerCase();
+    let isPortrait;
+    if (orientPref === "landscape") isPortrait = false;
+    else if (orientPref === "portrait") isPortrait = true;
+    else {
+      const initW = srcCanvas.width || window.innerWidth;
+      const initH = srcCanvas.height || window.innerHeight;
+      isPortrait = initH >= initW;
+    }
+
     const W = isPortrait ? 540 : 960;
     const H = isPortrait ? 960 : 540;
 
@@ -176,12 +177,10 @@
     comp.height = H;
     const ctx = comp.getContext("2d", { alpha: false });
 
-    const game = cfg?.game || { id: "pixh", title: document.title || "PIXH GAME" };
     const th = resolveTheme(game, cfg?.borderStyle || "auto");
     const playerHandle = `@${String(cfg?.playerName || "PIXH_Player").replace(/^@/, "")}`;
     const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 24);
 
-    // Pre-cache static background gradient (zero per-frame gradient allocation)
     const bgGrad = ctx.createLinearGradient(0, 0, W, H);
     bgGrad.addColorStop(0, th.bgTop);
     bgGrad.addColorStop(1, th.bgBot);
@@ -194,35 +193,26 @@
     state.srcVideo = srcVideo;
     state.srcStream = srcStream;
 
-    const drawFrame = (now) => {
-      if (!state.active) return;
-      state.rafId = requestAnimationFrame(drawFrame);
-      // Throttle to ~24fps to keep mobile gameplay & exit buttery smooth
-      if (state.lastDrawMs && (now - state.lastDrawMs) < 40) return;
-      state.lastDrawMs = now;
-
+    const renderOnce = () => {
       ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      // Slim esports bars (~88% of video is pure full-screen gameplay)
       const padX = isPortrait ? 12 : 16;
-      const topBar = isPortrait ? 56 : 44;
-      const botBar = isPortrait ? 42 : 36;
+      const topBar = isPortrait ? 54 : 42;
+      const botBar = isPortrait ? 40 : 34;
       const maxW = W - padX * 2;
       const maxH = H - topBar - botBar;
 
       const liveCanvas = findLargestCanvas() || srcCanvas;
       const useVideo = useWebGLPipe && srcVideo && srcVideo.readyState >= 2 && srcVideo.videoWidth > 0;
 
-      // Measure true rendered aspect ratio from CSS rect (fallback to buffer dims)
-      const rect = liveCanvas ? liveCanvas.getBoundingClientRect() : null;
-      const aspW = Math.max(1, (rect && rect.width > 10) ? rect.width : (useVideo ? srcVideo.videoWidth : (liveCanvas?.width || maxW)));
-      const aspH = Math.max(1, (rect && rect.height > 10) ? rect.height : (useVideo ? srcVideo.videoHeight : (liveCanvas?.height || maxH)));
+      // Always match the TRUE pixel aspect ratio of the actual source being drawn (ZERO stretching!)
+      const srcW = Math.max(1, useVideo ? srcVideo.videoWidth : (liveCanvas?.width || maxW));
+      const srcH = Math.max(1, useVideo ? srcVideo.videoHeight : (liveCanvas?.height || maxH));
 
-      // Exact CONTAIN fit: 100% of full game screen visible with ZERO edge cropping
-      const scale = Math.min(maxW / aspW, maxH / aspH);
-      const vw = Math.round(aspW * scale);
-      const vh = Math.round(aspH * scale);
+      const scale = Math.min(maxW / srcW, maxH / srcH);
+      const vw = Math.round(srcW * scale);
+      const vh = Math.round(srcH * scale);
       const vx = Math.round((W - vw) / 2);
       const vy = Math.round(topBar + (maxH - vh) / 2);
       const cut = 12;
@@ -238,7 +228,6 @@
 
       try {
         if (useVideo) {
-          // 5-arg drawImage maps the entire video frame edge-to-edge without DPR clipping
           ctx.drawImage(srcVideo, vx, vy, vw, vh);
         } else if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
           ctx.drawImage(liveCanvas, 0, 0, liveCanvas.width, liveCanvas.height, vx, vy, vw, vh);
@@ -246,7 +235,6 @@
       } catch {}
       ctx.restore();
 
-      // Sleek PIXH chamfered bezel hugging the exact full game screen
       ctx.strokeStyle = th.accent;
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -257,17 +245,16 @@
       ctx.closePath();
       ctx.stroke();
 
-      // Slim Top Bar: Wordmark + Game Title + REC Timer
-      drawWordmark(ctx, padX, isPortrait ? 14 : 11, isPortrait ? 0.3 : 0.27, th.accent, th.text);
+      drawWordmark(ctx, padX, isPortrait ? 13 : 10, isPortrait ? 0.3 : 0.27, th.accent, th.text);
       ctx.fillStyle = th.text;
       ctx.font = `800 ${isPortrait ? 13 : 12.5}px Inter, system-ui, sans-serif`;
-      ctx.fillText(gameTitle, padX + (isPortrait ? 88 : 80), isPortrait ? 32 : 27);
+      ctx.fillText(gameTitle, padX + (isPortrait ? 88 : 80), isPortrait ? 31 : 26);
 
       const sec = Math.floor((Date.now() - state.startMs) / 1000);
       const tStr = `REC ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
       ctx.font = "800 11px Inter, system-ui, sans-serif";
       const tw = ctx.measureText(tStr).width + 24;
-      const bx = W - padX - tw, by = isPortrait ? 15 : 10;
+      const bx = W - padX - tw, by = isPortrait ? 14 : 9;
       ctx.fillStyle = "rgba(255,59,92,0.22)";
       ctx.strokeStyle = "#ff3b5c";
       ctx.lineWidth = 1.3;
@@ -283,8 +270,7 @@
       ctx.fillStyle = "#fff";
       ctx.fillText(tStr, bx + 18, by + 15);
 
-      // Slim Footer Bar
-      const footY = H - (isPortrait ? 16 : 13);
+      const footY = H - (isPortrait ? 14 : 12);
       ctx.fillStyle = th.accent;
       ctx.font = `700 ${isPortrait ? 12.5 : 11.5}px Inter, system-ui, sans-serif`;
       ctx.fillText(playerHandle, padX + 2, footY);
@@ -294,7 +280,17 @@
       ctx.fillText(promo, W - padX - ctx.measureText(promo).width - 2, footY);
     };
 
-    state.rafId = requestAnimationFrame(drawFrame);
+    // Draw frame 0 synchronously BEFORE starting MediaRecorder so first keyframe is guaranteed
+    renderOnce();
+
+    const drawLoop = (now) => {
+      if (!state.active) return;
+      state.rafId = requestAnimationFrame(drawLoop);
+      if (state.lastDrawMs && (now - state.lastDrawMs) < 40) return;
+      state.lastDrawMs = now;
+      renderOnce();
+    };
+    state.rafId = requestAnimationFrame(drawLoop);
 
     try {
       const outStream = comp.captureStream(24);
@@ -322,7 +318,8 @@
         }
       };
       state.recorder = mr;
-      mr.start(300);
+      // IMPORTANT: start() with NO timeslice so Chromium writes a single complete MP4 moov header with real duration!
+      mr.start();
       post({ type: "PIXH_REC_STARTED" });
     } catch {
       state.active = false;
@@ -352,10 +349,10 @@
   window.addEventListener("message", (event) => {
     const d = event && event.data;
     if (!d || typeof d !== "object") return;
-    if (d.type === "PIXH_REC_PING") post({ type: "PIXH_REC_BRIDGE_READY", version: 2 });
+    if (d.type === "PIXH_REC_PING") post({ type: "PIXH_REC_BRIDGE_READY", version: 3 });
     else if (d.type === "PIXH_REC_START") startRecording(d);
     else if (d.type === "PIXH_REC_STOP") stopRecording();
   });
 
-  post({ type: "PIXH_REC_BRIDGE_READY", version: 2 });
+  post({ type: "PIXH_REC_BRIDGE_READY", version: 3 });
 })();
