@@ -3394,9 +3394,8 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
 
     const liveCanvas = findGameSourceCanvas() || sourceCanvas;
     const useVideo = Boolean(displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0 && (isWebGL || !liveCanvas));
-    const rect = liveCanvas ? liveCanvas.getBoundingClientRect() : null;
-    const aspW = Math.max(1, (rect && rect.width > 10) ? rect.width : (useVideo ? displayVideo.videoWidth : (liveCanvas?.width || maxW)));
-    const aspH = Math.max(1, (rect && rect.height > 10) ? rect.height : (useVideo ? displayVideo.videoHeight : (liveCanvas?.height || maxH)));
+    const aspW = Math.max(1, useVideo ? displayVideo.videoWidth : (liveCanvas?.width || maxW));
+    const aspH = Math.max(1, useVideo ? displayVideo.videoHeight : (liveCanvas?.height || maxH));
 
     const scale = Math.min(maxW / aspW, maxH / aspH);
     const vw = Math.round(aspW * scale);
@@ -3489,7 +3488,7 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
       pixhFinalizeClipBlob(game, blob);
     };
     pixhRecState.recorder = mr;
-    mr.start(300);
+    mr.start();
   } catch {
     pixhRecState.active = false;
     pixhRecState.mode = null;
@@ -3524,7 +3523,8 @@ async function pixhRecStart(game) {
           title: game.title,
           category: game.category || "",
           tags: Array.isArray(game.tags) ? game.tags : [],
-          theme: game.theme || ""
+          theme: game.theme || "",
+          orientation: game.orientation || "auto"
         },
         borderStyle: pixhGetBorderStylePref(),
         playerName: localStorage.getItem("pixh_player_name") || "PIXH_Player"
