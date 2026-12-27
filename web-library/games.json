@@ -64,7 +64,7 @@
       "title": "The Gen-Z Penguin(3D)",
       "icon": "🔒",
       "path": "games/the-gen-z-penguin-3d/index.html",
-      "orientation": "auto",
+      "orientation": "landscape",
       "status": "live",
       "new": true,
       "tags": [
@@ -93,5 +93,5 @@
       "badge": "upcoming"
     }
   ],
-  "updatedAt": 1797870559205
+  "updatedAt": 1798339038486
 }
