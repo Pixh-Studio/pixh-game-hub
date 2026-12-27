@@ -3000,3 +3000,77 @@ body {
   transition: transform 0.14s ease;
 }
 .pixh-qp-pill-btn:active { transform: scale(0.95); }
+
+/* Lightweight GPU-Only Closing Game Curtain (Masks Exit / Orientation / Video Finalize Latency) */
+.pixh-close-curtain {
+  position: fixed;
+  inset: 0;
+  z-index: 150;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 20% 15%, var(--orb-1), transparent 55%),
+    radial-gradient(circle at 85% 85%, var(--orb-2), transparent 55%),
+    var(--bg-base);
+  opacity: 0;
+  transform: scale(1.03);
+  transition: opacity 0.14s ease-out, transform 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+  pointer-events: auto;
+}
+.pixh-close-curtain.hidden {
+  display: none !important;
+}
+.pixh-close-curtain.is-in {
+  opacity: 1;
+  transform: scale(1);
+}
+.pixh-close-curtain.is-out {
+  opacity: 0;
+  transform: scale(0.96);
+  transition: opacity 0.2s ease-in, transform 0.2s ease-in;
+  pointer-events: none;
+}
+.pixh-close-curtain-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 22px 28px;
+  border-radius: 22px;
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 18px 44px rgba(2, 6, 23, 0.26), inset 0 1px 0 var(--glass-specular);
+  color: var(--text);
+}
+.pixh-close-mark {
+  width: 82px;
+  height: auto;
+  color: var(--accent);
+}
+.pixh-close-curtain-lbl {
+  font-size: 12.5px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: var(--muted);
+}
+.pixh-close-curtain-bar {
+  width: 124px;
+  height: 4px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 12%, transparent);
+  overflow: hidden;
+  position: relative;
+}
+.pixh-close-curtain-bar span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 48%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--accent), #38bdf8);
+  animation: pixhCurtainSweep 0.75s ease-in-out infinite;
+}
+@keyframes pixhCurtainSweep {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(240%); }
+}
