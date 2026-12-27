@@ -3235,3 +3235,104 @@ body {
   border: 2px solid #cbd5e1;
   box-shadow: 0 0 18px rgba(226, 232, 240, 0.24), 0 10px 26px rgba(2, 6, 23, 0.34);
 }
+
+/* Live-Themed PIXH Frame Preview Inside Highlight Popup Card */
+.pixh-qp-frame-preview {
+  --fp-bg-top: #040b18;
+  --fp-bg-bot: #08172e;
+  --fp-accent: #00f5ff;
+  --fp-text: #eef6ff;
+  border-radius: 18px;
+  padding: 10px 10px 8px;
+  background: linear-gradient(160deg, var(--fp-bg-top), var(--fp-bg-bot));
+  border: 1.5px solid color-mix(in srgb, var(--fp-accent) 62%, transparent);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--fp-accent) 26%, transparent), 0 12px 28px rgba(2, 6, 23, 0.34);
+  margin-bottom: 12px;
+  transition: background 0.22s ease, border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.pixh-qp-frame-preview[data-frame-theme="arctic"] {
+  --fp-bg-top: #040b18; --fp-bg-bot: #08172e; --fp-accent: #00f5ff; --fp-text: #eef6ff;
+}
+.pixh-qp-frame-preview[data-frame-theme="neon"] {
+  --fp-bg-top: #09041a; --fp-bg-bot: #1a0b38; --fp-accent: #c084fc; --fp-text: #f5f3ff;
+}
+.pixh-qp-frame-preview[data-frame-theme="emerald"] {
+  --fp-bg-top: #031614; --fp-bg-bot: #062f29; --fp-accent: #10b981; --fp-text: #ecfdf5;
+}
+.pixh-qp-frame-preview[data-frame-theme="stealth"] {
+  --fp-bg-top: #090d14; --fp-bg-bot: #161f2e; --fp-accent: #cbd5e1; --fp-text: #f8fafc;
+}
+.pixh-qp-frame-preview[data-frame-theme="clean"] {
+  padding: 0;
+  background: #030712;
+  border-color: var(--glass-border);
+  box-shadow: 0 10px 26px rgba(2, 6, 23, 0.3);
+}
+.pixh-qp-frame-preview[data-frame-theme="clean"] .pixh-qp-frame-head,
+.pixh-qp-frame-preview[data-frame-theme="clean"] .pixh-qp-frame-foot {
+  display: none;
+}
+.pixh-qp-frame-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 7px;
+  padding: 0 2px;
+}
+.pixh-qp-frame-brand {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.pixh-qp-app-logo {
+  height: 13px;
+  width: auto;
+  color: var(--fp-text);
+  flex-shrink: 0;
+}
+.pixh-qp-app-logo .p-accent {
+  fill: var(--fp-accent);
+}
+.pixh-qp-frame-title {
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--fp-text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pixh-qp-frame-dur {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: var(--fp-text);
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid color-mix(in srgb, var(--fp-accent) 45%, transparent);
+  flex-shrink: 0;
+}
+.pixh-qp-frame-preview .pixh-qp-stage {
+  margin-bottom: 0;
+  border-radius: 12px;
+  border: 1.5px solid color-mix(in srgb, var(--fp-accent) 70%, transparent);
+  box-shadow: none;
+  max-height: 40vh;
+}
+.pixh-qp-frame-preview .pixh-qp-stage video {
+  max-height: 40vh;
+}
+.pixh-qp-frame-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 7px;
+  padding: 0 2px;
+  font-size: 10px;
+  font-weight: 800;
+}
+.pixh-qp-frame-handle { color: var(--fp-accent); }
+.pixh-qp-frame-promo { color: rgba(238, 246, 255, 0.72); letter-spacing: 0.04em; }
