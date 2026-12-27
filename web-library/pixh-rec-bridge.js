@@ -1,7 +1,7 @@
-/* PIXH In-Game Screen Recorder Bridge (Full-Screen Contain + MP4-First + WebGL-Safe)
+/* PIXH In-Game Screen Recorder Bridge v2 (Full-Screen 2D-Direct + WebGL-Safe + MP4-First + Low-Lag 24fps)
  * Place at: pixh-game-hub/pixh-rec-bridge.js
  * Add 1 line before </body> in each game's index.html:
- *   <script src="/pixh-rec-bridge.js"></script>
+ *   <script src="/pixh-rec-bridge.js?v=2"></script>
  */
 (function () {
   if (window.__PIXH_REC_BRIDGE_LOADED__) return;
@@ -40,6 +40,15 @@
     if (/(fire|lava|volcano|boss|battle|combat|war|flame)/.test(hay)) return THEMES.ember;
     if (/(shadow|stealth|ops|ninja|dark|sniper)/.test(hay)) return THEMES.stealth;
     return THEMES.arctic;
+  }
+
+  function isWebGLCanvas(canvas) {
+    try {
+      // If getContext("2d") returns null on an existing initialized canvas, it is WebGL/WebGPU
+      return !canvas.getContext("2d");
+    } catch {
+      return true;
+    }
   }
 
   function drawWordmark(ctx, x, y, scale, accentColor, mainColor) {
@@ -89,6 +98,7 @@
     chunks: [],
     rafId: null,
     startMs: 0,
+    lastDrawMs: 0,
     srcVideo: null,
     srcStream: null,
     game: null
@@ -133,73 +143,89 @@
       return;
     }
 
-    // WebGL-safe capture: pipe sourceCanvas.captureStream(30) into an offscreen muted <video>
+    // Only pipe through captureStream -> <video> for WebGL/3D canvases (2D canvases draw directly at 100% full buffer!)
+    const useWebGLPipe = isWebGLCanvas(srcCanvas);
     let srcVideo = null;
     let srcStream = null;
-    try {
-      if (typeof srcCanvas.captureStream === "function") {
-        srcStream = srcCanvas.captureStream(30);
-        srcVideo = document.createElement("video");
-        srcVideo.srcObject = srcStream;
-        srcVideo.muted = true;
-        srcVideo.playsInline = true;
-        await srcVideo.play();
+    if (useWebGLPipe) {
+      try {
+        if (typeof srcCanvas.captureStream === "function") {
+          srcStream = srcCanvas.captureStream(24);
+          srcVideo = document.createElement("video");
+          srcVideo.srcObject = srcStream;
+          srcVideo.muted = true;
+          srcVideo.playsInline = true;
+          await srcVideo.play();
+        }
+      } catch {
+        srcVideo = null;
+        srcStream = null;
       }
-    } catch {
-      srcVideo = null;
-      srcStream = null;
     }
 
-    // Match output canvas orientation to the actual game canvas (never crops)
-    const initW = srcCanvas.width || srcCanvas.getBoundingClientRect().width || window.innerWidth;
-    const initH = srcCanvas.height || srcCanvas.getBoundingClientRect().height || window.innerHeight;
+    const r = srcCanvas.getBoundingClientRect();
+    const initW = r.width || srcCanvas.width || window.innerWidth;
+    const initH = r.height || srcCanvas.height || window.innerHeight;
     const isPortrait = initH >= initW;
-    const W = isPortrait ? 720 : 1280;
-    const H = isPortrait ? 1280 : 720;
+    const W = isPortrait ? 540 : 960;
+    const H = isPortrait ? 960 : 540;
 
     const comp = document.createElement("canvas");
     comp.dataset.pixhComp = "1";
     comp.width = W;
     comp.height = H;
-    const ctx = comp.getContext("2d");
+    const ctx = comp.getContext("2d", { alpha: false });
 
     const game = cfg?.game || { id: "pixh", title: document.title || "PIXH GAME" };
     const th = resolveTheme(game, cfg?.borderStyle || "auto");
     const playerHandle = `@${String(cfg?.playerName || "PIXH_Player").replace(/^@/, "")}`;
-    const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 26);
+    const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 24);
+
+    // Pre-cache static background gradient (zero per-frame gradient allocation)
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, th.bgTop);
+    bgGrad.addColorStop(1, th.bgBot);
 
     state.active = true;
     state.game = game;
     state.chunks = [];
     state.startMs = Date.now();
+    state.lastDrawMs = 0;
     state.srcVideo = srcVideo;
     state.srcStream = srcStream;
 
-    const drawFrame = () => {
+    const drawFrame = (now) => {
       if (!state.active) return;
-      const bg = ctx.createLinearGradient(0, 0, W, H);
-      bg.addColorStop(0, th.bgTop);
-      bg.addColorStop(1, th.bgBot);
-      ctx.fillStyle = bg;
+      state.rafId = requestAnimationFrame(drawFrame);
+      // Throttle to ~24fps to keep mobile gameplay & exit buttery smooth
+      if (state.lastDrawMs && (now - state.lastDrawMs) < 40) return;
+      state.lastDrawMs = now;
+
+      ctx.fillStyle = bgGrad;
       ctx.fillRect(0, 0, W, H);
 
-      const padX = isPortrait ? 24 : 32;
-      const topBar = isPortrait ? 104 : 64;
-      const botBar = isPortrait ? 86 : 54;
+      // Slim esports bars (~88% of video is pure full-screen gameplay)
+      const padX = isPortrait ? 12 : 16;
+      const topBar = isPortrait ? 56 : 44;
+      const botBar = isPortrait ? 42 : 36;
       const maxW = W - padX * 2;
       const maxH = H - topBar - botBar;
 
-      const drawSrc = (srcVideo && srcVideo.readyState >= 2 && srcVideo.videoWidth > 0) ? srcVideo : findLargestCanvas();
-      const sw0 = Math.max(1, drawSrc ? (drawSrc.videoWidth || drawSrc.width || maxW) : maxW);
-      const sh0 = Math.max(1, drawSrc ? (drawSrc.videoHeight || drawSrc.height || maxH) : maxH);
+      const liveCanvas = findLargestCanvas() || srcCanvas;
+      const useVideo = useWebGLPipe && srcVideo && srcVideo.readyState >= 2 && srcVideo.videoWidth > 0;
 
-      // CONTAIN fit: 100% of the full game screen is always visible with ZERO cropping
-      const scale = Math.min(maxW / sw0, maxH / sh0);
-      const vw = Math.round(sw0 * scale);
-      const vh = Math.round(sh0 * scale);
+      // Measure true rendered aspect ratio from CSS rect (fallback to buffer dims)
+      const rect = liveCanvas ? liveCanvas.getBoundingClientRect() : null;
+      const aspW = Math.max(1, (rect && rect.width > 10) ? rect.width : (useVideo ? srcVideo.videoWidth : (liveCanvas?.width || maxW)));
+      const aspH = Math.max(1, (rect && rect.height > 10) ? rect.height : (useVideo ? srcVideo.videoHeight : (liveCanvas?.height || maxH)));
+
+      // Exact CONTAIN fit: 100% of full game screen visible with ZERO edge cropping
+      const scale = Math.min(maxW / aspW, maxH / aspH);
+      const vw = Math.round(aspW * scale);
+      const vh = Math.round(aspH * scale);
       const vx = Math.round((W - vw) / 2);
       const vy = Math.round(topBar + (maxH - vh) / 2);
-      const cut = isPortrait ? 18 : 16;
+      const cut = 12;
 
       ctx.save();
       ctx.beginPath();
@@ -210,18 +236,19 @@
       ctx.closePath();
       ctx.clip();
 
-      if (drawSrc) {
-        try { ctx.drawImage(drawSrc, 0, 0, sw0, sh0, vx, vy, vw, vh); } catch {}
-      }
+      try {
+        if (useVideo) {
+          // 5-arg drawImage maps the entire video frame edge-to-edge without DPR clipping
+          ctx.drawImage(srcVideo, vx, vy, vw, vh);
+        } else if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+          ctx.drawImage(liveCanvas, 0, 0, liveCanvas.width, liveCanvas.height, vx, vy, vw, vh);
+        }
+      } catch {}
       ctx.restore();
 
-      // Glowing PIXH frame hugging the full game screen
-      const rail = ctx.createLinearGradient(vx, vy, vx + vw, vy + vh);
-      rail.addColorStop(0, th.accent);
-      rail.addColorStop(0.5, th.bezel);
-      rail.addColorStop(1, th.accent2);
-      ctx.strokeStyle = rail;
-      ctx.lineWidth = 3;
+      // Sleek PIXH chamfered bezel hugging the exact full game screen
+      ctx.strokeStyle = th.accent;
+      ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(vx + cut, vy); ctx.lineTo(vx + vw - cut, vy);
       ctx.lineTo(vx + vw, vy + cut); ctx.lineTo(vx + vw, vy + vh - cut);
@@ -230,65 +257,50 @@
       ctx.closePath();
       ctx.stroke();
 
-      const bLen = 28, o = 6;
-      ctx.save();
-      ctx.strokeStyle = th.accent;
-      ctx.lineWidth = 3.5;
-      ctx.beginPath();
-      ctx.moveTo(vx - o, vy + bLen); ctx.lineTo(vx - o, vy + cut - 2); ctx.lineTo(vx + cut - 2, vy - o); ctx.lineTo(vx + bLen, vy - o);
-      ctx.moveTo(vx + vw - bLen, vy - o); ctx.lineTo(vx + vw - cut + 2, vy - o); ctx.lineTo(vx + vw + o, vy + cut - 2); ctx.lineTo(vx + vw + o, vy + bLen);
-      ctx.moveTo(vx - o, vy + vh - bLen); ctx.lineTo(vx - o, vy + vh - cut + 2); ctx.lineTo(vx + cut - 2, vy + vh + o); ctx.lineTo(vx + bLen, vy + vh + o);
-      ctx.moveTo(vx + vw - bLen, vy + vh + o); ctx.lineTo(vx + vw - cut + 2, vy + vh + o); ctx.lineTo(vx + vw + o, vy + vh - cut + 2); ctx.lineTo(vx + vw + o, vy + vh - bLen);
-      ctx.stroke();
-      ctx.restore();
-
-      // Top header bar (Wordmark + Title + REC Timer)
-      drawWordmark(ctx, padX, isPortrait ? 22 : 16, isPortrait ? 0.42 : 0.36, th.accent, th.text);
+      // Slim Top Bar: Wordmark + Game Title + REC Timer
+      drawWordmark(ctx, padX, isPortrait ? 14 : 11, isPortrait ? 0.3 : 0.27, th.accent, th.text);
       ctx.fillStyle = th.text;
-      ctx.font = `800 ${isPortrait ? 19 : 16}px Inter, system-ui, sans-serif`;
-      if (isPortrait) ctx.fillText(gameTitle, padX + 4, 82);
-      else ctx.fillText(gameTitle, padX + 114, 38);
+      ctx.font = `800 ${isPortrait ? 13 : 12.5}px Inter, system-ui, sans-serif`;
+      ctx.fillText(gameTitle, padX + (isPortrait ? 88 : 80), isPortrait ? 32 : 27);
 
       const sec = Math.floor((Date.now() - state.startMs) / 1000);
       const tStr = `REC ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-      ctx.font = `800 ${isPortrait ? 14 : 13}px Inter, system-ui, sans-serif`;
-      const tw = ctx.measureText(tStr).width + 30;
-      const bx = W - padX - tw, by = isPortrait ? 24 : 16;
+      ctx.font = "800 11px Inter, system-ui, sans-serif";
+      const tw = ctx.measureText(tStr).width + 24;
+      const bx = W - padX - tw, by = isPortrait ? 15 : 10;
       ctx.fillStyle = "rgba(255,59,92,0.22)";
       ctx.strokeStyle = "#ff3b5c";
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.3;
       ctx.beginPath();
-      if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, tw, 28, 99);
-      else ctx.rect(bx, by, tw, 28);
+      if (typeof ctx.roundRect === "function") ctx.roundRect(bx, by, tw, 22, 99);
+      else ctx.rect(bx, by, tw, 22);
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = "#ff3b5c";
       ctx.beginPath();
-      ctx.arc(bx + 13, by + 14, 4.5, 0, Math.PI * 2);
+      ctx.arc(bx + 10, by + 11, 3.5, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#fff";
-      ctx.fillText(tStr, bx + 23, by + 19);
+      ctx.fillText(tStr, bx + 18, by + 15);
 
-      // Footer bar
-      const footY = H - (isPortrait ? 32 : 20);
+      // Slim Footer Bar
+      const footY = H - (isPortrait ? 16 : 13);
       ctx.fillStyle = th.accent;
-      ctx.font = `700 ${isPortrait ? 16 : 14}px Inter, system-ui, sans-serif`;
+      ctx.font = `700 ${isPortrait ? 12.5 : 11.5}px Inter, system-ui, sans-serif`;
       ctx.fillText(playerHandle, padX + 2, footY);
-      const promo = "PLAY FREE ON PIXH GAMES STORE";
-      ctx.fillStyle = "rgba(238,246,255,0.74)";
-      ctx.font = `700 ${isPortrait ? 13 : 12.5}px Inter, system-ui, sans-serif`;
+      const promo = "PIXH GAMES STORE";
+      ctx.fillStyle = "rgba(238,246,255,0.72)";
+      ctx.font = "700 11px Inter, system-ui, sans-serif";
       ctx.fillText(promo, W - padX - ctx.measureText(promo).width - 2, footY);
-
-      state.rafId = requestAnimationFrame(drawFrame);
     };
 
-    drawFrame();
+    state.rafId = requestAnimationFrame(drawFrame);
 
     try {
-      const outStream = comp.captureStream(30);
+      const outStream = comp.captureStream(24);
       const mime = pickBestMime();
       const mr = mime
-        ? new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: 3200000 })
+        ? new MediaRecorder(outStream, { mimeType: mime, videoBitsPerSecond: 1600000 })
         : new MediaRecorder(outStream);
       mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) state.chunks.push(e.data); };
       mr.onstop = async () => {
@@ -310,7 +322,7 @@
         }
       };
       state.recorder = mr;
-      mr.start(250);
+      mr.start(300);
       post({ type: "PIXH_REC_STARTED" });
     } catch {
       state.active = false;
@@ -340,10 +352,10 @@
   window.addEventListener("message", (event) => {
     const d = event && event.data;
     if (!d || typeof d !== "object") return;
-    if (d.type === "PIXH_REC_PING") post({ type: "PIXH_REC_BRIDGE_READY" });
+    if (d.type === "PIXH_REC_PING") post({ type: "PIXH_REC_BRIDGE_READY", version: 2 });
     else if (d.type === "PIXH_REC_START") startRecording(d);
     else if (d.type === "PIXH_REC_STOP") stopRecording();
   });
 
-  post({ type: "PIXH_REC_BRIDGE_READY" });
+  post({ type: "PIXH_REC_BRIDGE_READY", version: 2 });
 })();
