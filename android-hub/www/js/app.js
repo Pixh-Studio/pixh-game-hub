@@ -2581,15 +2581,7 @@ function openGameDetail(game, opts) {
                 <span class="lbl">${window.__pixhAutoRecordNextRun ? "ON" : "REC"}</span>
               </button>` : ""}
           </div>
-          ${isLive ? `
-          <div class="pixh-gd-border-strip" id="pixh-gd-border-strip" aria-label="Recording Border Style">
-            <span class="pixh-gd-border-lbl">FRAME:</span>
-            <button type="button" class="pixh-gd-border-chip" data-bstyle="auto">✨ Auto</button>
-            <button type="button" class="pixh-gd-border-chip" data-bstyle="arctic">Arctic</button>
-            <button type="button" class="pixh-gd-border-chip" data-bstyle="neon">Neon</button>
-            <button type="button" class="pixh-gd-border-chip" data-bstyle="emerald">Emerald</button>
-            <button type="button" class="pixh-gd-border-chip" data-bstyle="stealth">Stealth</button>
-          </div>` : ""}
+
 
           <div class="pixh-gd-hook">
             <div class="pixh-gd-hook-top">
@@ -2712,18 +2704,7 @@ function openGameDetail(game, opts) {
       recBtn.querySelector(".lbl").textContent = window.__pixhAutoRecordNextRun ? "ON" : "REC";
     };
   }
-  const borderStrip = el("pixh-gd-border-strip");
-  if (borderStrip) {
-    const savedStyle = (typeof pixhGetBorderStylePref === "function") ? pixhGetBorderStylePref() : "auto";
-    borderStrip.querySelectorAll(".pixh-gd-border-chip").forEach((chip) => {
-      chip.classList.toggle("active", chip.dataset.bstyle === savedStyle);
-      chip.onclick = () => {
-        vibrate(8);
-        if (typeof pixhSetBorderStylePref === "function") pixhSetBorderStylePref(chip.dataset.bstyle);
-        borderStrip.querySelectorAll(".pixh-gd-border-chip").forEach((c) => c.classList.toggle("active", c === chip));
-      };
-    });
-  }
+
 
   // Tabs
   page.querySelectorAll(".pixh-gd-tab").forEach((btn) => {
@@ -2735,7 +2716,7 @@ function openGameDetail(game, opts) {
     };
   });
 
-  // Render Moments List
+  // Render Moments List (Poster-First Lazy Video: ZERO idle video decoders, max 1 active at a time)
   const renderMomentsList = () => {
     const list = loadLocalMoments(game.id);
     const wrap = el("pixh-gd-moments-list");
@@ -2745,14 +2726,20 @@ function openGameDetail(game, opts) {
       wrap.innerHTML = `<div class="pixh-gd-card" style="text-align:center;"><p>No moments shared yet for ${esc(game.title)}. Tap above to post your first clip or screenshot!</p></div>`;
       return;
     }
-    wrap.innerHTML = list.map((m, idx) => `
+    wrap.innerHTML = list.map((m, idx) => {
+      const posterSrc = m.poster || bannerUrl || "";
+      const mediaHtml = m.type === "video"
+        ? `<div class="pixh-moment-poster-stage" data-play-idx="${idx}">
+             ${posterSrc ? `<img class="pixh-moment-poster-img" src="${posterSrc}" alt="Clip preview" loading="lazy" />` : `<div class="pixh-moment-poster-fallback">🎬</div>`}
+             <button type="button" class="pixh-moment-play-fab" aria-label="Play clip">▶</button>
+           </div>`
+        : `<img src="${m.src}" alt="Best Moment" loading="lazy" />`;
+      return `
       <div class="pixh-gd-moment-post">
         <div class="pixh-gd-moment-card">
           <div class="pixh-gd-moment-media">
             <span class="pixh-gd-moment-badge">${m.type === "video" ? "🎬 CLIP" : "📸 PHOTO"}</span>
-            ${m.type === "video"
-              ? `<video src="${m.src}" controls playsinline muted></video>`
-              : `<img src="${m.src}" alt="Best Moment" />`}
+            ${mediaHtml}
           </div>
           <div class="pixh-gd-moment-meta">
             <div class="pixh-gd-moment-author">${esc(m.author || "Player")}</div>
@@ -2763,8 +2750,58 @@ function openGameDetail(game, opts) {
           <button type="button" class="pixh-gd-side-btn${m.liked ? " liked" : ""}" data-like-idx="${idx}">❤️<span>${Number(m.likes || 0)}</span></button>
           <button type="button" class="pixh-gd-side-btn" data-share-idx="${idx}">↗<span>Share</span></button>
         </div>
-      </div>
-    `).join("");
+      </div>`;
+    }).join("");
+
+    // Stop any currently playing moment video so only 1 decoder ever runs
+    const stopAllMomentVideos = () => {
+      wrap.querySelectorAll(".pixh-moment-active-vid").forEach((box) => {
+        const v = box.querySelector("video");
+        if (v) { try { v.pause(); v.removeAttribute("src"); v.load(); } catch {} }
+        const idx = Number(box.dataset.playIdx);
+        const item = list[idx];
+        const pSrc = item?.poster || bannerUrl || "";
+        box.classList.remove("pixh-moment-active-vid");
+        box.innerHTML = `${pSrc ? `<img class="pixh-moment-poster-img" src="${pSrc}" alt="Clip preview" loading="lazy" />` : `<div class="pixh-moment-poster-fallback">🎬</div>`}<button type="button" class="pixh-moment-play-fab" aria-label="Play clip">▶</button>`;
+      });
+    };
+
+    wrap.querySelectorAll(".pixh-moment-poster-stage").forEach((stage) => {
+      stage.onclick = () => {
+        if (stage.classList.contains("pixh-moment-active-vid")) return;
+        const idx = Number(stage.dataset.playIdx);
+        const item = list[idx];
+        if (!item?.src) return;
+        vibrate(8);
+        stopAllMomentVideos();
+        stage.classList.add("pixh-moment-active-vid");
+        stage.innerHTML = `
+          <video class="pixh-moment-lite-video" src="${item.src}" playsinline autoplay loop muted></video>
+          <button type="button" class="pixh-moment-lite-mute" aria-label="Toggle sound">🔇</button>
+        `;
+        const vid = stage.querySelector("video");
+        const mBtn = stage.querySelector(".pixh-moment-lite-mute");
+        if (vid) {
+          vid.onerror = () => {
+            const pSrc = item.poster || bannerUrl || "";
+            stage.classList.remove("pixh-moment-active-vid");
+            stage.innerHTML = `${pSrc ? `<img class="pixh-moment-poster-img" src="${pSrc}" alt="Clip expired" />` : ""}<div class="pixh-moment-expired-pill">Clip expired · Record a new highlight</div>`;
+          };
+          vid.onclick = (e) => {
+            e.stopPropagation();
+            if (vid.paused) vid.play().catch(() => {});
+            else vid.pause();
+          };
+        }
+        if (mBtn && vid) {
+          mBtn.onclick = (e) => {
+            e.stopPropagation();
+            vid.muted = !vid.muted;
+            mBtn.textContent = vid.muted ? "🔇" : "🔊";
+          };
+        }
+      };
+    });
 
     wrap.querySelectorAll("[data-like-idx]").forEach((b) => {
       b.onclick = () => {
@@ -2952,14 +2989,29 @@ function checkAndShowPostQuitPopup(clipInfo) {
     title
   ].filter(Boolean).join(" · ");
 
+  const savedFramePref = (typeof pixhGetBorderStylePref === "function") ? pixhGetBorderStylePref() : "auto";
+  const resolvedPreviewKey = savedFramePref === "auto"
+    ? (/(cyber|neon|synth|space|laser|drift|retro)/i.test(title) ? "neon"
+      : /(emerald|sail|ocean|jungle|forest|island|green)/i.test(title) ? "emerald"
+      : /(shadow|stealth|ops|ninja|dark|sniper)/i.test(title) ? "stealth" : "arctic")
+    : savedFramePref;
+
   const mediaBlock = hasClip ? `
-    <div class="pixh-qp-stage" id="pixh-qp-stage">
-      <video id="pixh-qp-video" src="${clipInfo.url}" playsinline autoplay loop muted></video>
+    <div class="pixh-qp-stage" id="pixh-qp-stage" data-frame-theme="${resolvedPreviewKey}">
+      <video id="pixh-qp-video" src="${clipInfo.url}" ${clipInfo.poster ? `poster="${clipInfo.poster}"` : ""} playsinline autoplay loop muted preload="metadata"></video>
       <div class="pixh-qp-stage-top">
-        <span class="pixh-qp-float-badge">${badgeText}</span>
+        <span class="pixh-qp-float-badge" id="pixh-qp-badge">${badgeText}</span>
         ${clipInfo.sizeMb ? `<span class="pixh-qp-float-meta">${(clipInfo.ext || "mp4").toUpperCase()} · ${clipInfo.sizeMb} MB</span>` : ""}
       </div>
       <button type="button" class="pixh-qp-mute-btn" id="pixh-qp-mute" aria-label="Toggle sound">🔇</button>
+    </div>
+    <div class="pixh-qp-theme-strip" id="pixh-qp-theme-strip" aria-label="Live Frame Theme">
+      <span class="pixh-qp-theme-lbl">FRAME</span>
+      <button type="button" class="pixh-qp-theme-chip" data-fstyle="auto">✨ Auto</button>
+      <button type="button" class="pixh-qp-theme-chip" data-fstyle="arctic">Arctic</button>
+      <button type="button" class="pixh-qp-theme-chip" data-fstyle="neon">Neon</button>
+      <button type="button" class="pixh-qp-theme-chip" data-fstyle="emerald">Emerald</button>
+      <button type="button" class="pixh-qp-theme-chip" data-fstyle="stealth">Stealth</button>
     </div>` : `
     <div class="pixh-qp-trophy-banner">
       <span class="pixh-qp-float-badge">${badgeText}</span>
@@ -3017,6 +3069,27 @@ function checkAndShowPostQuitPopup(clipInfo) {
       vid.muted = !vid.muted;
       muteBtn.textContent = vid.muted ? "🔇" : "🔊";
     };
+  }
+
+  // Live Frame Theme Picker inside Highlight Popup Card
+  const qpThemeStrip = el("pixh-qp-theme-strip");
+  const qpStage = el("pixh-qp-stage");
+  const qpBadge = el("pixh-qp-badge");
+  if (qpThemeStrip && qpStage) {
+    const curPref = (typeof pixhGetBorderStylePref === "function") ? pixhGetBorderStylePref() : "auto";
+    const labels = { auto: "✨ AUTO FRAME", arctic: "❄️ ARCTIC", neon: "⚡ NEON", emerald: "🌿 EMERALD", stealth: "🖤 STEALTH" };
+    qpThemeStrip.querySelectorAll(".pixh-qp-theme-chip").forEach((chip) => {
+      chip.classList.toggle("active", chip.dataset.fstyle === curPref);
+      chip.onclick = () => {
+        vibrate(8);
+        const val = chip.dataset.fstyle || "auto";
+        if (typeof pixhSetBorderStylePref === "function") pixhSetBorderStylePref(val);
+        qpThemeStrip.querySelectorAll(".pixh-qp-theme-chip").forEach((c) => c.classList.toggle("active", c === chip));
+        const liveKey = val === "auto" ? resolvedPreviewKey : val;
+        qpStage.setAttribute("data-frame-theme", liveKey);
+        if (qpBadge) qpBadge.textContent = labels[val] || badgeText;
+      };
+    });
   }
 
   if (el("pixh-qp-share")) {
@@ -3163,7 +3236,25 @@ const pixhRecState = {
 
 function pixhFinalizeClipBlob(game, blob) {
   if (!blob || blob.size === 0) {
-    if (pixhRecState.stopPromiseResolve) {
+    // Capture lightweight 320px JPEG poster asynchronously so Moments tab never mounts idle <video> decoders
+  try {
+    const pv = document.createElement("video");
+    pv.src = url;
+    pv.muted = true;
+    pv.playsInline = true;
+    pv.onloadeddata = () => {
+      try {
+        const w = Math.min(360, pv.videoWidth || 320);
+        const h = Math.round(w * ((pv.videoHeight || 180) / Math.max(1, pv.videoWidth || 320)));
+        const c = document.createElement("canvas");
+        c.width = w; c.height = h;
+        c.getContext("2d").drawImage(pv, 0, 0, w, h);
+        clipInfo.poster = c.toDataURL("image/jpeg", 0.62);
+      } catch {}
+      pv.removeAttribute("src"); pv.load();
+    };
+  } catch {}
+  if (pixhRecState.stopPromiseResolve) {
       const fn = pixhRecState.stopPromiseResolve;
       pixhRecState.stopPromiseResolve = null;
       fn(null);
@@ -3295,6 +3386,20 @@ function ensurePixhPlayerRecHud() {
       vibrate(10);
       if (pixhRecState.active) pixhRecStopInternal(false);
       else pixhRecStart(pixhRecState.game);
+    };
+  }
+  let endBtn = el("pixh-player-end-btn");
+  if (!endBtn) {
+    endBtn = document.createElement("button");
+    endBtn.type = "button";
+    endBtn.id = "pixh-player-end-btn";
+    endBtn.className = "pixh-player-end-btn";
+    endBtn.setAttribute("aria-label", "End game");
+    endBtn.innerHTML = `<span class="x">✕</span><span>End</span>`;
+    player.appendChild(endBtn);
+    endBtn.onclick = () => {
+      vibrate(10);
+      closeGame();
     };
   }
   return hud;
@@ -3768,6 +3873,7 @@ function pixhRecPostClipToMoments(clipInfo) {
       id: `clip_${Date.now()}`,
       type: "video",
       src: clipInfo.url,
+      poster: clipInfo.poster || "",
       author: `@${playerName}`,
       caption: `Recorded in ${clipInfo.title} with PIXH Gaming Border 🎬`,
       likes: 1,
