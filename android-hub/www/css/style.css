@@ -3074,3 +3074,164 @@ body {
   0% { transform: translateX(-110%); }
   100% { transform: translateX(240%); }
 }
+
+/* Permanent Subtle In-Game End Button (Top-Left, Single-Tap Exit) */
+.pixh-player-end-btn {
+  position: fixed;
+  top: max(8px, env(safe-area-inset-top));
+  left: max(8px, env(safe-area-inset-left));
+  z-index: 105;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(6, 12, 26, 0.44);
+  color: rgba(248, 250, 252, 0.88);
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  opacity: 0.56;
+  cursor: pointer;
+  transition: opacity 0.16s ease, transform 0.14s ease, background 0.16s ease;
+}
+.pixh-player-end-btn .x {
+  font-size: 11px;
+  line-height: 1;
+}
+.pixh-player-end-btn:active {
+  opacity: 1;
+  transform: scale(0.94);
+  background: rgba(239, 68, 68, 0.78);
+  color: #fff;
+}
+
+/* Zero-Lag Poster-First Moments Video Stage */
+.pixh-moment-poster-stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  background: #030712;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+.pixh-moment-poster-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.pixh-moment-poster-fallback {
+  font-size: 30px;
+  opacity: 0.6;
+}
+.pixh-moment-play-fab {
+  position: absolute;
+  width: 46px;
+  height: 46px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(255, 255, 255, 0.42);
+  background: rgba(6, 12, 26, 0.62);
+  color: #fff;
+  font-size: 16px;
+  padding-left: 3px;
+  display: grid;
+  place-items: center;
+  box-shadow: 0 8px 24px rgba(2, 6, 23, 0.42);
+  pointer-events: none;
+}
+.pixh-moment-lite-video {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+  background: #030712;
+}
+.pixh-moment-lite-mute {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(6, 12, 26, 0.68);
+  color: #fff;
+  font-size: 12px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.pixh-moment-expired-pill {
+  position: absolute;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: rgba(6, 12, 26, 0.78);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+/* Live-Preview Frame Theme Strip Inside Highlight Popup Card */
+.pixh-qp-theme-strip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  overflow-x: auto;
+  scrollbar-width: none;
+  margin: -4px 0 12px;
+  padding: 2px 0;
+}
+.pixh-qp-theme-strip::-webkit-scrollbar { display: none; }
+.pixh-qp-theme-lbl {
+  font-size: 9.5px;
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  flex-shrink: 0;
+  margin-right: 2px;
+}
+.pixh-qp-theme-chip {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  color: var(--text);
+  border-radius: 999px;
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.16s ease, border-color 0.16s ease;
+}
+.pixh-qp-theme-chip.active {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-color: var(--accent);
+}
+.pixh-qp-theme-chip:active { transform: scale(0.94); }
+
+/* Live Visual Border Preview Themes on Popup Video Stage */
+.pixh-qp-stage {
+  transition: border-color 0.22s ease, box-shadow 0.22s ease;
+}
+.pixh-qp-stage[data-frame-theme="arctic"] {
+  border: 2px solid #00f5ff;
+  box-shadow: 0 0 22px rgba(0, 245, 255, 0.34), 0 10px 26px rgba(2, 6, 23, 0.3);
+}
+.pixh-qp-stage[data-frame-theme="neon"] {
+  border: 2px solid #c084fc;
+  box-shadow: 0 0 22px rgba(192, 132, 252, 0.38), 0 10px 26px rgba(2, 6, 23, 0.3);
+}
+.pixh-qp-stage[data-frame-theme="emerald"] {
+  border: 2px solid #10b981;
+  box-shadow: 0 0 22px rgba(16, 185, 129, 0.36), 0 10px 26px rgba(2, 6, 23, 0.3);
+}
+.pixh-qp-stage[data-frame-theme="stealth"] {
+  border: 2px solid #cbd5e1;
+  box-shadow: 0 0 18px rgba(226, 232, 240, 0.24), 0 10px 26px rgba(2, 6, 23, 0.34);
+}
