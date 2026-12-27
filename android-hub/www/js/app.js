@@ -402,27 +402,98 @@ async function openGame(game) {
   } catch {}
 }
 
+function showClosingGameCurtain(isRecording) {
+  let c = el("pixh-close-curtain");
+  if (!c) {
+    c = document.createElement("div");
+    c.id = "pixh-close-curtain";
+    c.className = "pixh-close-curtain hidden";
+    c.innerHTML = `
+      <div class="pixh-close-curtain-card">
+        <svg class="pixh-close-mark" viewBox="0 0 268 72" aria-hidden="true">
+          <path fill="currentColor" d="M12 10H54C65 10 72 17 72 28C72 39 65 46 54 46H26V62H12V34H50C54.5 34 57.5 31.5 57.5 28C57.5 24.5 54.5 22 50 22H12V10Z"/>
+          <rect fill="currentColor" x="88" y="10" width="14" height="52"/>
+          <path fill="currentColor" d="M120 10H137L155 32L173 10H190L164 41L191 62H173L155 47L137 62H119L146 41L120 10Z"/>
+          <path fill="currentColor" d="M206 10H220V30H244V10H258V62H244V42H220V62H206V10Z"/>
+        </svg>
+        <div class="pixh-close-curtain-lbl" id="pixh-close-curtain-lbl">Returning to game...</div>
+        <div class="pixh-close-curtain-bar"><span></span></div>
+      </div>
+    `;
+    document.body.appendChild(c);
+  }
+  const lbl = el("pixh-close-curtain-lbl");
+  if (lbl) lbl.textContent = isRecording ? "Saving highlight..." : "Returning to game...";
+  clearTimeout(window.__pixhCurtainTimer);
+  c.classList.remove("hidden", "is-out");
+  // Force instant single-frame GPU fade-in so Back feels 0ms latency
+  void c.offsetWidth;
+  c.classList.add("is-in");
+}
+
+function hideClosingGameCurtain() {
+  const c = el("pixh-close-curtain");
+  if (!c || c.classList.contains("hidden")) return;
+  c.classList.remove("is-in");
+  c.classList.add("is-out");
+  clearTimeout(window.__pixhCurtainTimer);
+  window.__pixhCurtainTimer = setTimeout(() => {
+    c.classList.remove("is-out");
+    c.classList.add("hidden");
+  }, 210);
+}
+
 async function closeGame() {
+  if (window.__pixhClosingGame) return;
+  window.__pixhClosingGame = true;
+
+  const returnGame = window.__pixhLastPlayedGame || (storeData?.games || []).find((g) => g.id === window.__pixhActiveGameId);
+  const wasRecording = Boolean(typeof pixhRecState !== "undefined" && pixhRecState.active);
+
+  // Phase 1 (0ms): Instantly cover screen with lightweight GPU closing window animation
+  showClosingGameCurtain(wasRecording);
+  el("back-toast")?.classList.add("hidden");
+  hideGameSplashImmediate();
+  hideGameOverShareToast();
+  resetEdgeExit();
+
+  // Phase 2 (Behind curtain): Finalize recording while iframe is still alive
   let finalizedClip = null;
   try {
     if (typeof pixhRecOnGameClose === "function") {
       finalizedClip = await pixhRecOnGameClose();
     }
   } catch {}
-  const returnGame = window.__pixhLastPlayedGame || (storeData?.games || []).find((g) => g.id === window.__pixhActiveGameId);
+
   window.__pixhActiveGameId = "";
-  hideGameSplashImmediate();
+
+  // Paint Game Detail Page INSTANTLY behind the curtain BEFORE hiding #player (zero Home Screen flash!)
+  try {
+    if (returnGame) openGameDetail(returnGame, { instant: true });
+  } catch {}
+
+  // Now tear down #player & game iframe silently behind the curtain
   el("player").classList.add("hidden");
   el("game-frame").src = "about:blank";
-  el("back-toast").classList.add("hidden");
-  hideGameOverShareToast();
-  resetEdgeExit();
+
   try {
     await Plugins.StatusBar?.hide();
     await Plugins.ScreenOrientation?.unlock();
   } catch {}
-  try { if (returnGame) openGameDetail(returnGame); } catch {}
-  try { checkAndShowPostQuitPopup(finalizedClip); } catch {}
+
+  // Brief settle so orientation unlock finishes behind the curtain
+  await new Promise((r) => setTimeout(r, wasRecording ? 120 : 180));
+
+  // Phase 3: Smoothly reveal the already-painted Game Detail Page
+  hideClosingGameCurtain();
+  window.__pixhClosingGame = false;
+
+  // Open centered Highlight Popup Card smoothly after curtain clears
+  if (finalizedClip || window.__pixhSessionRecordHit) {
+    setTimeout(() => {
+      try { checkAndShowPostQuitPopup(finalizedClip); } catch {}
+    }, 140);
+  }
 }
 
 function resetEdgeExit() {
@@ -2424,7 +2495,7 @@ function closeGameDetail(instant) {
   }, 210);
 }
 
-function openGameDetail(game) {
+function openGameDetail(game, opts) {
   if (!game) return;
   window.__pixhActiveDetailGame = game;
   const page = ensureGameDetailShell();
@@ -2593,8 +2664,13 @@ function openGameDetail(game) {
   `;
 
   clearTimeout(window.__pixhGdCloseTimer);
-  page.classList.remove("hidden", "is-closing", "is-open");
-  requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add("is-open")));
+  if (opts && opts.instant) {
+    page.classList.remove("hidden", "is-closing");
+    page.classList.add("is-open");
+  } else {
+    page.classList.remove("hidden", "is-closing", "is-open");
+    requestAnimationFrame(() => requestAnimationFrame(() => page.classList.add("is-open")));
+  }
 
   // Wire Scroll Nav & Thumb-Zone Sticky Play Dock
   const sc = el("pixh-gd-scroll");
@@ -3251,11 +3327,15 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     return;
   }
 
-  // WebGL-safe capture: pipe sourceCanvas.captureStream(30) into a muted offscreen <video>
-  // so 3D Three.js / WebGL canvases never draw black frames
-  if (sourceCanvas && !displayVideo && typeof sourceCanvas.captureStream === "function") {
+  let isWebGL = false;
+  if (sourceCanvas) {
+    try { isWebGL = !sourceCanvas.getContext("2d"); } catch { isWebGL = true; }
+  }
+
+  // Only pipe WebGL canvases through captureStream -> <video>; 2D canvases draw directly at 100% full buffer
+  if (sourceCanvas && isWebGL && !displayVideo && typeof sourceCanvas.captureStream === "function") {
     try {
-      displayStream = sourceCanvas.captureStream(30);
+      displayStream = sourceCanvas.captureStream(24);
       displayVideo = document.createElement("video");
       displayVideo.srcObject = displayStream;
       displayVideo.muted = true;
@@ -3267,16 +3347,17 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     }
   }
 
-  const initW = sourceCanvas?.width || displayVideo?.videoWidth || window.innerWidth;
-  const initH = sourceCanvas?.height || displayVideo?.videoHeight || window.innerHeight;
+  const rect0 = sourceCanvas ? sourceCanvas.getBoundingClientRect() : null;
+  const initW = (rect0 && rect0.width > 10) ? rect0.width : (sourceCanvas?.width || displayVideo?.videoWidth || window.innerWidth);
+  const initH = (rect0 && rect0.height > 10) ? rect0.height : (sourceCanvas?.height || displayVideo?.videoHeight || window.innerHeight);
   const isPortrait = initH >= initW;
-  const W = isPortrait ? 720 : 1280;
-  const H = isPortrait ? 1280 : 720;
+  const W = isPortrait ? 540 : 960;
+  const H = isPortrait ? 960 : 540;
   const compCanvas = document.createElement("canvas");
   compCanvas.dataset.pixhComp = "1";
   compCanvas.width = W;
   compCanvas.height = H;
-  const compCtx = compCanvas.getContext("2d");
+  const compCtx = compCanvas.getContext("2d", { alpha: false });
 
   pixhRecState.mode = "direct";
   pixhRecState.compCanvas = compCanvas;
@@ -3290,32 +3371,39 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
 
   const th = pixhResolveGameBorderTheme(game);
   const playerHandle = `@${(localStorage.getItem("pixh_player_name") || "PIXH_Player").replace(/^@/, "")}`;
-  const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 26);
+  const gameTitle = String(game.title || "PIXH GAME").toUpperCase().slice(0, 24);
+  const bgGrad = compCtx.createLinearGradient(0, 0, W, H);
+  bgGrad.addColorStop(0, th.bgTop);
+  bgGrad.addColorStop(1, th.bgBot);
 
-  const drawFrame = () => {
+  let lastDrawMs = 0;
+  const drawFrame = (now) => {
     if (!pixhRecState.active) return;
-    const bg = compCtx.createLinearGradient(0, 0, W, H);
-    bg.addColorStop(0, th.bgTop);
-    bg.addColorStop(1, th.bgBot);
-    compCtx.fillStyle = bg;
+    pixhRecState.rafId = requestAnimationFrame(drawFrame);
+    if (lastDrawMs && (now - lastDrawMs) < 40) return;
+    lastDrawMs = now;
+
+    compCtx.fillStyle = bgGrad;
     compCtx.fillRect(0, 0, W, H);
 
-    const padX = isPortrait ? 24 : 32;
-    const topBar = isPortrait ? 104 : 64;
-    const botBar = isPortrait ? 86 : 54;
+    const padX = isPortrait ? 12 : 16;
+    const topBar = isPortrait ? 56 : 44;
+    const botBar = isPortrait ? 42 : 36;
     const maxW = W - padX * 2;
     const maxH = H - topBar - botBar;
-    const srcEl = (displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0)
-      ? displayVideo
-      : findGameSourceCanvas();
-    const sw0 = Math.max(1, srcEl ? (srcEl.videoWidth || srcEl.width || maxW) : maxW);
-    const sh0 = Math.max(1, srcEl ? (srcEl.videoHeight || srcEl.height || maxH) : maxH);
-    const scale = Math.min(maxW / sw0, maxH / sh0);
-    const vw = Math.round(sw0 * scale);
-    const vh = Math.round(sh0 * scale);
+
+    const liveCanvas = findGameSourceCanvas() || sourceCanvas;
+    const useVideo = Boolean(displayVideo && displayVideo.readyState >= 2 && displayVideo.videoWidth > 0 && (isWebGL || !liveCanvas));
+    const rect = liveCanvas ? liveCanvas.getBoundingClientRect() : null;
+    const aspW = Math.max(1, (rect && rect.width > 10) ? rect.width : (useVideo ? displayVideo.videoWidth : (liveCanvas?.width || maxW)));
+    const aspH = Math.max(1, (rect && rect.height > 10) ? rect.height : (useVideo ? displayVideo.videoHeight : (liveCanvas?.height || maxH)));
+
+    const scale = Math.min(maxW / aspW, maxH / aspH);
+    const vw = Math.round(aspW * scale);
+    const vh = Math.round(aspH * scale);
     const vx = Math.round((W - vw) / 2);
     const vy = Math.round(topBar + (maxH - vh) / 2);
-    const cut = isPortrait ? 18 : 16;
+    const cut = 12;
 
     compCtx.save();
     compCtx.beginPath();
@@ -3326,17 +3414,17 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     compCtx.closePath();
     compCtx.clip();
 
-    if (srcEl) {
-      try { compCtx.drawImage(srcEl, 0, 0, sw0, sh0, vx, vy, vw, vh); } catch {}
-    }
+    try {
+      if (useVideo) {
+        compCtx.drawImage(displayVideo, vx, vy, vw, vh);
+      } else if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+        compCtx.drawImage(liveCanvas, 0, 0, liveCanvas.width, liveCanvas.height, vx, vy, vw, vh);
+      }
+    } catch {}
     compCtx.restore();
 
-    const rail = compCtx.createLinearGradient(vx, vy, vx + vw, vy + vh);
-    rail.addColorStop(0, th.accent);
-    rail.addColorStop(0.5, th.bezel);
-    rail.addColorStop(1, th.accent2);
-    compCtx.strokeStyle = rail;
-    compCtx.lineWidth = 2.5;
+    compCtx.strokeStyle = th.accent;
+    compCtx.lineWidth = 2;
     compCtx.beginPath();
     compCtx.moveTo(vx + cut, vy); compCtx.lineTo(vx + vw - cut, vy);
     compCtx.lineTo(vx + vw, vy + cut); compCtx.lineTo(vx + vw, vy + vh - cut);
@@ -3345,60 +3433,45 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
     compCtx.closePath();
     compCtx.stroke();
 
-    const bLen = 24, o = 5;
-    compCtx.save();
-    compCtx.strokeStyle = th.accent;
-    compCtx.lineWidth = 3.2;
-    compCtx.beginPath();
-    compCtx.moveTo(vx - o, vy + bLen); compCtx.lineTo(vx - o, vy + cut - 2); compCtx.lineTo(vx + cut - 2, vy - o); compCtx.lineTo(vx + bLen, vy - o);
-    compCtx.moveTo(vx + vw - bLen, vy - o); compCtx.lineTo(vx + vw - cut + 2, vy - o); compCtx.lineTo(vx + vw + o, vy + cut - 2); compCtx.lineTo(vx + vw + o, vy + bLen);
-    compCtx.moveTo(vx - o, vy + vh - bLen); compCtx.lineTo(vx - o, vy + vh - cut + 2); compCtx.lineTo(vx + cut - 2, vy + vh + o); compCtx.lineTo(vx + bLen, vy + vh + o);
-    compCtx.moveTo(vx + vw - bLen, vy + vh + o); compCtx.lineTo(vx + vw - cut + 2, vy + vh + o); compCtx.lineTo(vx + vw + o, vy + vh - cut + 2); compCtx.lineTo(vx + vw + o, vy + vh - bLen);
-    compCtx.stroke();
-    compCtx.restore();
-
-    pixhDrawWordmarkOnCanvas(compCtx, vx + 4, isPortrait ? 20 : 14, isPortrait ? 0.34 : 0.3, th.accent, th.text);
+    pixhDrawWordmarkOnCanvas(compCtx, padX, isPortrait ? 14 : 11, isPortrait ? 0.3 : 0.27, th.accent, th.text);
     compCtx.fillStyle = th.text;
-    compCtx.font = `800 ${isPortrait ? 15 : 13.5}px Inter, system-ui, sans-serif`;
-    if (isPortrait) compCtx.fillText(gameTitle, vx + 6, 72);
-    else compCtx.fillText(gameTitle, vx + 98, 32);
+    compCtx.font = `800 ${isPortrait ? 13 : 12.5}px Inter, system-ui, sans-serif`;
+    compCtx.fillText(gameTitle, padX + (isPortrait ? 88 : 80), isPortrait ? 32 : 27);
 
     const sec = Math.floor((Date.now() - pixhRecState.startMs) / 1000);
     const tStr = `REC ${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-    compCtx.font = "800 12px Inter, system-ui, sans-serif";
-    const tw = compCtx.measureText(tStr).width + 26;
-    const bx = vx + vw - tw - 4, by = isPortrait ? 20 : 14;
+    compCtx.font = "800 11px Inter, system-ui, sans-serif";
+    const tw = compCtx.measureText(tStr).width + 24;
+    const bx = W - padX - tw, by = isPortrait ? 15 : 10;
     compCtx.fillStyle = "rgba(255,59,92,0.22)";
     compCtx.strokeStyle = "#ff3b5c";
-    compCtx.lineWidth = 1.4;
+    compCtx.lineWidth = 1.3;
     compCtx.beginPath();
-    if (typeof compCtx.roundRect === "function") compCtx.roundRect(bx, by, tw, 24, 99);
-    else compCtx.rect(bx, by, tw, 24);
+    if (typeof compCtx.roundRect === "function") compCtx.roundRect(bx, by, tw, 22, 99);
+    else compCtx.rect(bx, by, tw, 22);
     compCtx.fill();
     compCtx.stroke();
     compCtx.fillStyle = "#ff3b5c";
     compCtx.beginPath();
-    compCtx.arc(bx + 11, by + 12, 4, 0, Math.PI * 2);
+    compCtx.arc(bx + 10, by + 11, 3.5, 0, Math.PI * 2);
     compCtx.fill();
     compCtx.fillStyle = "#fff";
-    compCtx.fillText(tStr, bx + 20, by + 16);
+    compCtx.fillText(tStr, bx + 18, by + 15);
 
-    const footY = vy + vh + (isPortrait ? 44 : 28);
+    const footY = H - (isPortrait ? 16 : 13);
     compCtx.fillStyle = th.accent;
-    compCtx.font = `700 ${isPortrait ? 13.5 : 12}px Inter, system-ui, sans-serif`;
-    compCtx.fillText(playerHandle, vx + 6, footY);
-    const promo = "PLAY FREE ON PIXH GAMES STORE";
+    compCtx.font = `700 ${isPortrait ? 12.5 : 11.5}px Inter, system-ui, sans-serif`;
+    compCtx.fillText(playerHandle, padX + 2, footY);
+    const promo = "PIXH GAMES STORE";
     compCtx.fillStyle = "rgba(238,246,255,0.72)";
     compCtx.font = "700 11px Inter, system-ui, sans-serif";
-    compCtx.fillText(promo, vx + vw - compCtx.measureText(promo).width - 6, footY);
-
-    pixhRecState.rafId = requestAnimationFrame(drawFrame);
+    compCtx.fillText(promo, W - padX - compCtx.measureText(promo).width - 2, footY);
   };
 
-  drawFrame();
+  pixhRecState.rafId = requestAnimationFrame(drawFrame);
 
   try {
-    const stream = compCanvas.captureStream(30);
+    const stream = compCanvas.captureStream(24);
     const mime = [
       "video/mp4;codecs=avc1.42E01E,mp4a.40.2",
       "video/mp4;codecs=avc1.42E01E",
@@ -3408,7 +3481,7 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
       "video/webm;codecs=vp9",
       "video/webm"
     ].find((m) => { try { return MediaRecorder.isTypeSupported(m); } catch { return false; } }) || "";
-    const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3200000 }) : new MediaRecorder(stream);
+    const mr = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1600000 }) : new MediaRecorder(stream);
     mr.ondataavailable = (e) => { if (e.data && e.data.size > 0) pixhRecState.chunks.push(e.data); };
     mr.onstop = () => {
       const finalMime = (mr.mimeType || mime || "video/mp4").split(";")[0];
@@ -3416,7 +3489,7 @@ async function pixhRecStartDirect(game, sourceCanvas, displayStream, displayVide
       pixhFinalizeClipBlob(game, blob);
     };
     pixhRecState.recorder = mr;
-    mr.start(250);
+    mr.start(300);
   } catch {
     pixhRecState.active = false;
     pixhRecState.mode = null;
